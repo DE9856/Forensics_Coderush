@@ -148,8 +148,7 @@ def recipients(rid, brand_ids, context=None):
             why = None
             if a["role"] == "monitor":
                 why = "monitor"
-            elif a["role"] == "plant" and (a.get("entity") == rid or
-                                           (a.get("entity") == PENDING and judge_email == a["email"])):
+            elif a["role"] == "plant" and (a.get("entity") == rid or judge_email == a["email"]):
                 why = "own plant"
             elif a["role"] == "company" and a.get("entity") in brand_ids:
                 why = "bought its certificates"
@@ -161,7 +160,7 @@ def recipients(rid, brand_ids, context=None):
 # ------------------------------------------------------------------ events
 @on("rebuilt")
 def _rebuilt(reason, context):
-    """Link a waiting plant account to the recycler its owner just invented; unlink plants that no longer exist."""
+    """Link a plant account to the recycler its owner just invented (the newest one wins); unlink plants that no longer exist."""
     changed = False
     with hub.LOCK:
         live = {r["id"] for r in hub.STATE["bundle"]["recyclers"]}
@@ -169,7 +168,7 @@ def _rebuilt(reason, context):
         for a in _db()["accounts"]:
             if a["role"] != "plant":
                 continue
-            if (reason == "judge" and a.get("entity") == PENDING and context.get("recycler_id")
+            if (reason == "judge" and context.get("recycler_id") and a.get("entity") != context["recycler_id"]
                     and (context.get("notify_email") or "").strip().lower() == a["email"]):
                 a["entity"] = context["recycler_id"]
                 changed = True

@@ -1,0 +1,50 @@
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#1b6c80"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5f3"
+textColor = "#131416"
+font = "Red Hat Text, sans-serif"
+headingFont = "Red Hat Display, sans-serif"
+baseRadius = "6px"
+borderColor = "#e1e6e2"
+
+[theme.sidebar]
+backgroundColor = "#eef2ee"
+secondaryBackgroundColor = "#e4e9e5"
+
+[[theme.fontFaces]]
+family = "Red Hat Text"
+url = "app/static/fonts/RedHatText-Regular.otf"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Red Hat Text"
+url = "app/static/fonts/RedHatText-Medium.otf"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Red Hat Text"
+url = "app/static/fonts/RedHatText-SemiBold.otf"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Red Hat Display"
+url = "app/static/fonts/RedHatDisplay-Medium.otf"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Red Hat Display"
+url = "app/static/fonts/RedHatDisplay-SemiBold.otf"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Red Hat Display"
+url = "app/static/fonts/RedHatDisplay-Bold.otf"
+weight = 700

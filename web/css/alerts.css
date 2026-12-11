@@ -27,3 +27,7 @@
   .al-flow { grid-template-columns: 1fr 1fr; }
   .al-step:nth-child(3) { border-left: 0; padding-left: 0; }
 }
+
+/* who gets alerts (role accounts) */
+.al-who { margin-top: 24px; }
+.al-who tr.al-me td:first-child { box-shadow: inset 3px 0 0 var(--forest); }

@@ -2,6 +2,7 @@
 // The hints on this page are previews computed in the browser. The verdict always comes from the server,
 // which runs the same checks.py code that scored the original 15 recyclers.
 import { BAND_HEX, BAND_WORD, CHECK_NOUN, STATUS, bandTag, fmt, h, icon, loadData, pct, reveal, store } from "../core.js";
+import { session } from "../auth.js";
 
 const PRESETS = [
   { key: "honest", label: "Honest plant", expect: "Low",
@@ -37,7 +38,7 @@ export function render(view, ctx) {
   const { meta, cities, brands } = store.data;
   const cityBy = Object.fromEntries(cities.map((c) => [c.name, c]));
   const cityNames = cities.map((c) => c.name).sort();
-  const st = { ...structuredClone(PRESETS[0].v), name: "", notify_email: "", preset: null };
+  const st = { ...structuredClone(PRESETS[0].v), name: "", notify_email: session.user?.email || "", preset: null };   // signed-in user's email (accounts, Deepesh)
   let busy = false;
 
   const head = h("section.page-head",

@@ -1,5 +1,6 @@
 // App shell: sidebar, top bar, hash router, page transitions.
 import { $, MARK, closeDrawer, frag, h, hideTip, icon, loadData, reducedMotion, store } from "./core.js";
+import { accountChip, refreshUser } from "./auth.js";
 
 const NAV = [
   { group: "Investigate", items: [
@@ -27,11 +28,15 @@ const KIND = { map: "Geospatial intelligence", network: "Relationship analysis",
   meter: "Secure evidence console", brand: "Procurement intelligence", qr: "Field collection", satellite: "Remote sensing",
   judge: "Live scoring", alerts: "Notification log" };
 const PAGES = Object.fromEntries(NAV.flatMap((g) => g.items.map((it) => [it.id, { ...it, group: g.group }])));
+// pages reached from the top bar, not the sidebar
+PAGES.signin = { id: "signin", label: "Sign in", group: "Account" };
+PAGES.signup = { id: "signup", label: "Create account", group: "Account" };
 const loaders = {
   ranking: () => import("./pages/ranking.js"), report: () => import("./pages/report.js"),
   map: () => import("./pages/map.js"), network: () => import("./pages/network.js"),
   physics: () => import("./pages/physics.js"), meter: () => import("./pages/meter.js"),
   brand: () => import("./pages/brand.js"), judge: () => import("./pages/judge.js"),
+  signin: () => import("./pages/signin.js"), signup: () => import("./pages/signup.js"),
   alerts: () => import("./pages/alerts.js"), qr: () => import("./pages/qr.js"), satellite: () => import("./pages/satellite.js"),
 };
 
@@ -60,7 +65,7 @@ function buildShell() {
     onclick: () => shell.classList.toggle("nav-open") }, icon("menu", 18));
   const topbar = h("header.topbar", menu, crumbs, h("div.top-right",
     h("span.period", "CASE ", h("span.mono", "EPR-FY26"), " · APR 2025 – MAR 2026"),
-    h("span.sim-tag", { title: "All figures come from a simulated dataset" }, "SIMULATED DEMO DATA"), actions));
+    h("span.sim-tag", { title: "All figures come from a simulated dataset" }, "SIMULATED DEMO DATA"), actions, accountChip()));
   view = h("main.view", { id: "view", tabindex: "-1" });
   shell = h("div.shell", side, h("div.main", h("div.sheet", topbar, view)));
   if (localStorage.getItem("epr-collapsed")) shell.classList.add("collapsed");
@@ -114,7 +119,7 @@ async function boot() {
   buildShell();
   view.append(h("div.muted", "Loading the dataset…"));
   try {
-    await loadData();
+    await Promise.all([loadData(), refreshUser()]);
   } catch (err) {
     view.replaceChildren(h("div.panel.panel-pad", { style: { maxWidth: "560px" } },
       h("div.h-sec", "The data service is not answering"),

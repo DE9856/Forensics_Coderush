@@ -1,0 +1,65 @@
+/* Accounts (owner: Deepesh): sign in, sign up, top-bar chip. Classes prefixed au-. */
+
+/* top-bar chip. With page actions as well, the case period no longer fits beside the breadcrumbs: drop it */
+.top-right:has(.page-actions:not(:empty)):has(.au-who) .period { display: none; }
+@media (max-width: 1366px) { .top-right:has(.page-actions:not(:empty)) :is(.au-txt, .au-out) { display: none; } }   /* avatar only; sign out on #/signin */
+.au-chip { display: flex; align-items: center; gap: 6px; padding-left: 14px; border-left: 1px solid var(--line); }
+.au-in { height: 30px; }
+.au-who { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
+.au-av { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; background: var(--forest); color: var(--ivory);
+  font: 600 12px/1 var(--f-mono); }
+.au-av.big { width: 44px; height: 44px; font-size: 18px; }
+.au-txt { display: flex; flex-direction: column; line-height: 1.15; }
+.au-txt b { font-size: 13px; font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-txt span { font: 500 10px/1.3 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.au-out { height: 28px; padding: 0 8px; font-size: 12.5px; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .au-who:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* page layout */
+.au-form [hidden] { display: none !important; }   /* .field sets display: flex, which would beat [hidden] */
+.au-grid { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 360px); gap: 24px; align-items: start; }
+.au-form { padding: 26px 28px; display: flex; flex-direction: column; gap: 18px; }
+.au-side { padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; background: transparent; }
+.au-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.au-help { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.au-help b { color: var(--ink); font-weight: 600; }
+.au-err { margin: 0; padding: 9px 12px; font-size: 13px; color: var(--critical-ink); background: var(--critical-soft);
+  border-left: 3px solid var(--critical); }
+.au-submit { align-self: flex-start; height: 38px; padding: 0 18px; }
+.au-note { margin: 0; padding: 9px 12px; font-size: 13px; color: var(--ink-2); background: var(--sunk); border-left: 3px solid var(--forest); }
+.au-alt { margin: 0; font-size: 13px; color: var(--muted); }
+.au-alt a, .au-help a { color: var(--accent); }
+.au-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* role picker: three cards acting as radios */
+.au-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.au-role { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 11px; cursor: pointer;
+  border: 1px solid var(--line-2); background: var(--paper); transition: border-color var(--t-fast) ease, background var(--t-fast) ease; }
+.au-role input { position: absolute; opacity: 0; pointer-events: none; }
+.au-roles .au-role { font: 400 14px/1.3 var(--f-text); letter-spacing: normal; text-transform: none; color: var(--ink); }   /* not the .field label style */
+.au-role-t { font: 600 15px/1.2 var(--f-display); }
+.au-role-w { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.au-roles .au-role.on { color: var(--ivory); }
+.au-role.on { border-color: var(--forest); background: var(--forest); color: var(--ivory); }
+.au-role.on .au-role-w { color: var(--sage); }
+.au-role:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .au-role:not(.on):hover { border-color: var(--ink); background: var(--hover); } }
+
+/* side panel: what each role receives */
+.au-gets { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.au-legend { list-style: none; margin: 8px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.au-legend li { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.au-legend b { display: block; color: var(--ink); font-weight: 600; }
+.au-who2 { display: block; font: 500 10.5px/1.4 var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+
+/* signed-in card */
+.au-me { display: flex; align-items: center; gap: 14px; }
+.au-me .h-sec { margin: 0; }
+.au-mail { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.au-dl { display: grid; grid-template-columns: 96px 1fr; gap: 8px 16px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.au-dl dt { font: 500 10.5px/1.9 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.au-dl dd { margin: 0; line-height: 1.5; }
+
+@media (max-width: 1100px) { .au-grid { grid-template-columns: minmax(0, 1fr); max-width: 620px; } }
+@media (max-width: 900px) { .au-txt, .au-out { display: none; } .au-chip { padding-left: 0; border-left: 0; } }
+@media (max-width: 560px) { .au-roles, .au-2 { grid-template-columns: 1fr; } .au-form { padding: 20px; } }

@@ -54,7 +54,7 @@ def flagged(recycler_id, score, band, previous, reason, context): ...
 |---|---|
 | `features/judge.py`, `web/js/pages/judge.js`, `web/css/judge.css` | Aravindh |
 | `features/qr.py`, `web/js/pages/qr.js`, `web/css/qr-live.css`, new `web/scan.html` + `web/js/scan.js`, `web/js/vendor/` | Balaji |
-| `features/alerts.py`, `web/js/pages/alerts.js`, `web/css/alerts.css`, new `n8n/` | Deepesh |
+| `features/alerts.py`, `web/js/pages/alerts.js`, `web/css/alerts.css`, new `n8n/`; accounts: `features/accounts.py`, `web/js/auth.js`, `web/js/pages/signin.js` + `signup.js`, `web/css/auth.css` | Deepesh |
 | `hub.py`, `server.py`, `bundle.py`, `checks.py`, `web/js/core.js`, `web/js/app.js`, `web/css/app.css`, `web/css/pages.css`, `data/`, the `.pptx` | **shared: avoid editing** |
 
 The nav entries, CSS links and page stubs for all three features are already on `master`. If you really must change a shared file (for example `report.js` to show a judge-made recycler properly, or `hub.py`):

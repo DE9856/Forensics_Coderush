@@ -91,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/"):
             return self.json({"error": "not found"}, 404)
         path = os.path.normpath(os.path.join(WEB, u.path.lstrip("/") or "index.html"))
-        if not path.startswith(WEB) or not os.path.isfile(path):
+        if not path.startswith(WEB + os.sep) or not os.path.isfile(path):
             path = os.path.join(WEB, "index.html")
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         with open(path, "rb") as f:
@@ -120,6 +120,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"results": results})
         except (ValueError, KeyError, TypeError) as e:
             return self.json({"error": str(e)}, 400)
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import sys
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return              # the browser closed the tab or moved on mid-reply: harmless, don't print a traceback
+        super().handle_error(request, client_address)
 
 
 def load_env(path=None):
@@ -168,7 +178,7 @@ def main():
         print(f".env: {', '.join(env)}")
     feats = load_features()
     hub.start()
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    srv = Server((a.host, a.port), Handler)
     print(f"EPR-Forensics running at http://{a.host}:{a.port}  (Ctrl+C to stop)")
     print(f"features: {', '.join(feats) or 'none'}; routes: {', '.join(f'{m} {p}' for m, p in sorted(hub.ROUTES)) or 'none'}")
     try:

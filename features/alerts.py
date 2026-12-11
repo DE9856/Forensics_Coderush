@@ -144,13 +144,14 @@ def send(rid, previous=0.0, source="manual", context=None):
     payload = build_payload(rid, previous, source, context or {})
     people = payload.pop("_people")
     r = payload["recycler"]
-    entry = {"id": len(LOG) + 1, "at": payload["sent_at"], "recycler_id": rid, "name": r["name"],
+    entry = {"id": None, "at": payload["sent_at"], "recycler_id": rid, "name": r["name"],
              "score": r["score"], "band": r["band"], "previous": previous, "source": payload["source"],
              "brands": [b["id"] for b in payload["brands"]], "notify_email": bool(payload["notify_email"]),
              "to": [{"name": p["name"], "role": p["role"], "why": p["why"]} for p in payload["recipients"]],
              "status": "sending", "email": None, "telegram": None, "error": None,
              "_targets": payload["telegram_targets"]}
     with _LOCK:
+        entry["id"] = len(LOG) + 1             # numbered under the lock: two alerts at once never share an id
         LOG.append(entry)
         if payload["source"] != "test":
             SENT.add(rid)
@@ -182,6 +183,11 @@ def _rebuilt(reason, context):
             LOG.clear()
             SENT.clear()
             INBOX.clear()
+        return
+    # A removed judge recycler frees its id, and the next one invented reuses it (R16 again): re-arm it.
+    live = {r["id"] for r in hub.STATE["bundle"]["recyclers"]}
+    with _LOCK:
+        SENT.intersection_update(live)
 
 
 @route("GET", "/api/alerts")

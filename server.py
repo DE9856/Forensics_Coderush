@@ -116,6 +116,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"error": str(e)}, 400)
 
 
+def load_env(path=None):
+    """Read KEY=VALUE lines from .env next to this file into os.environ (git-ignored; holds alert settings and tokens).
+    A variable already set in the terminal wins. Returns the names loaded (never print the values)."""
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    names = []
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return names
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.removeprefix("export ").partition("=")
+        key, val = key.strip(), val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            val = val[1:-1]
+        elif " #" in val:
+            val = val.split(" #", 1)[0].rstrip()          # inline comment
+        if key and key not in os.environ:
+            os.environ[key] = val
+            names.append(key)
+    return names
+
+
 def load_features():
     """Import every module in features/ so its @route and @on registrations run."""
     names = []
@@ -131,6 +157,9 @@ def main():
     ap.add_argument("--port", type=int, default=8600)
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
+    env = load_env()
+    if env:
+        print(f".env: {', '.join(env)}")
     feats = load_features()
     hub.start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)

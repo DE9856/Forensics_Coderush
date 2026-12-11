@@ -54,7 +54,7 @@ def flagged(recycler_id, score, band, previous, reason, context): ...
 |---|---|
 | `features/judge.py`, `web/js/pages/judge.js`, `web/css/judge.css` | Aravindh |
 | `features/qr.py`, `web/js/pages/qr.js`, `web/css/qr-live.css`, new `web/scan.html` + `web/js/scan.js`, `web/js/vendor/` | Balaji |
-| `features/alerts.py`, `web/js/pages/alerts.js`, `web/css/alerts.css`, new `n8n/` | Deepesh |
+| `features/alerts.py`, `web/js/pages/alerts.js`, `web/css/alerts.css`, new `n8n/`; accounts: `features/accounts.py`, `web/js/auth.js`, `web/js/pages/signin.js` + `signup.js`, `web/css/auth.css` | Deepesh |
 | `hub.py`, `server.py`, `bundle.py`, `checks.py`, `web/js/core.js`, `web/js/app.js`, `web/css/app.css`, `web/css/pages.css`, `data/`, the `.pptx` | **shared: avoid editing** |
 
 The nav entries, CSS links and page stubs for all three features are already on `master`. If you really must change a shared file (for example `report.js` to show a judge-made recycler properly, or `hub.py`):
@@ -91,7 +91,7 @@ git fetch origin && git merge origin/master
 
 1. A judge opens **Judge mode**, invents "Shady Plastics" (150 kW, 900 t/month, trucks covering Mumbai → Bengaluru in 3 h), types their own email, and presses Score.
 2. The checks score it live: Critical, with physics, mass balance and logistics red flags. It appears in the ranking and on the map.
-3. Because the score crossed 30, **alerts** fire: the judge's inbox gets the audit notice, and the team's Telegram group gets the brand warning, within seconds.
+3. Because the score crossed 30, **alerts** fire: everyone it concerns hears within seconds: monitors, the plant's owner (the judge, if signed up as a plant) and the companies that bought from it, by email and, if they pressed Connect Telegram, a private Telegram message written for their role.
 4. Balaji hands the judge a phone. They scan a printed pack QR (or a real pack from a shop), and the brand's recovery ledger on **QR ground truth** ticks up live.
 
 Rehearse this flow on the venue network early: phones and laptops must reach each other, and n8n must be reachable.

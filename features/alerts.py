@@ -1,12 +1,13 @@
 """Email + Telegram alerts through n8n (owner: Deepesh). See handoff/alerts-n8n.md.
 
 Listens for hub's "recycler_flagged" event and POSTs the audit notice to an n8n webhook,
-which emails the regulator and messages the brands holding that recycler's certificates on Telegram.
+which emails and messages the people it concerns. Signed-up accounts (features/accounts.py) are picked by role:
+every monitor, the flagged plant's owner, and the companies whose brands bought its certificates. Each gets the
+email, and a private Telegram message once they've pressed Connect Telegram (features/telegram_link.py).
 
 Configuration (environment variables, read when an alert is sent; never commit their values):
     N8N_WEBHOOK_URL          e.g. http://localhost:5678/webhook/epr-alert   (required to send)
-    ALERT_REGULATOR_EMAIL    inbox that receives every audit notice
-    ALERT_TELEGRAM_CHAT_ID   Telegram chat (group or user) that receives the brand warnings
+    ALERT_REGULATOR_EMAIL    optional fixed inbox that gets every audit notice (a Monitor account does the same)
     EPR_PUBLIC_URL           base URL put in the report link (default http://127.0.0.1:8600)
 """
 import json
@@ -18,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 import hub
 from checks import audit_notice
+from features import accounts
 from hub import on, route
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -43,6 +45,17 @@ def build_payload(rid, previous, source, context):
         held = t[(t.from_id == rid) & t.to_id.str.startswith("B")].groupby("to_id").tonnes.sum()
         names = d["brands"].set_index("brand_id")["name"]
     base = os.environ.get("EPR_PUBLIC_URL", "http://127.0.0.1:8600").rstrip("/")
+    brand_ids = [str(b) for b in held.index]
+    people = accounts.recipients(rid, brand_ids, context)
+    regulator = os.environ.get("ALERT_REGULATOR_EMAIL") or None
+    emails = [context.get("notify_email")] + [p["email"] for p in people]
+    emails = [e for i, e in enumerate(emails) if e and e != regulator and e not in emails[:i]]
+    # who n8n messages on Telegram: each linked person (a chat once, even if listed twice)
+    targets = []
+    for p in people:
+        if p["telegram_chat_id"] and all(t["chat_id"] != str(p["telegram_chat_id"]) for t in targets):
+            targets.append({"chat_id": str(p["telegram_chat_id"]), "name": p["name"], "role": p["role"], "why": p["why"],
+                            "entity": p.get("entity")})
     return {
         "event": "recycler_flagged",
         "sent_at": _now(),
@@ -52,9 +65,12 @@ def build_payload(rid, previous, source, context):
         "audit_notice_md": notice,
         "brands": [{"id": b, "name": str(names.get(b, b)), "tonnes": round(float(v), 1)}
                    for b, v in held.sort_values(ascending=False).items()],
-        "notify_email": context.get("notify_email") or None,
-        "regulator_email": os.environ.get("ALERT_REGULATOR_EMAIL") or None,
-        "telegram_chat_id": os.environ.get("ALERT_TELEGRAM_CHAT_ID") or None,
+        "notify_email": ",".join(emails) or None,       # everyone but the regulator, comma-separated
+        "regulator_email": regulator,
+        "telegram_chat_ids": [t["chat_id"] for t in targets],
+        "telegram_targets": targets,
+        "recipients": [{"name": p["name"], "email": p["email"], "role": p["role"], "why": p["why"],
+                        "telegram": bool(p["telegram_chat_id"])} for p in people],
         "source": context.get("source") or source,
         "report_url": f"{base}/#/report/{rid}",
     }
@@ -90,6 +106,7 @@ def send(rid, previous=0.0, source="manual", context=None):
     entry = {"id": len(LOG) + 1, "at": payload["sent_at"], "recycler_id": rid, "name": r["name"],
              "score": r["score"], "band": r["band"], "previous": previous, "source": payload["source"],
              "brands": [b["id"] for b in payload["brands"]], "notify_email": bool(payload["notify_email"]),
+             "to": [{"name": p["name"], "role": p["role"], "why": p["why"]} for p in payload["recipients"]],
              "status": "sending", "email": None, "telegram": None, "error": None}
     with _LOCK:
         LOG.append(entry)

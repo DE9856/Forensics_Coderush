@@ -18,7 +18,9 @@ The app and n8n run on the same laptop, so the webhook never needs to be public.
 
 ```powershell
 # Docker Desktop must be running
-docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
+docker run -d --name n8n --restart unless-stopped -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
+# runs in the background and comes back with Docker Desktop. Stop: docker stop n8n   Start again: docker start n8n
+# logs: docker logs -f n8n   (workflows and credentials live in the n8n_data volume, so they survive restarts)
 # or, without Docker (if n8n refuses your Node version, use Docker or Node 22):
 npx n8n
 ```

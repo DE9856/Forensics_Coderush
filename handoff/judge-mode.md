@@ -62,12 +62,12 @@ Row formats (see `data/*.csv`; match the column names and dtypes exactly):
 
 ## Done when
 
-- [ ] Each preset produces the expected band; a hand-typed honest plant scores Low.
-- [ ] The new recycler appears correctly on Ranking, Report (`#/report/R16`), Map and Network, with no JS console errors. Fix any page that assumes exactly 15 recyclers (shared files: see the README rules).
-- [ ] `GET /api/audit?r=R16` returns its audit notice.
-- [ ] Bad input (negative kW, a missing field, an unknown city) shows a clear error and doesn't break the server.
-- [ ] Reset brings the app back to the original 15 recyclers.
-- [ ] Crossing 30 fires `recycler_flagged` with your context (check with a temporary `@on` print, or with Deepesh's alerts once merged).
+- [x] Each preset produces the expected band; a hand-typed honest plant scores Low.
+- [x] The new recycler appears correctly on Ranking, Report (`#/report/R16`), Map and Network, with no JS console errors. Fix any page that assumes exactly 15 recyclers (shared files: see the README rules).
+- [x] `GET /api/audit?r=R16` returns its audit notice.
+- [x] Bad input (negative kW, a missing field, an unknown city) shows a clear error and doesn't break the server.
+- [x] Reset brings the app back to the original 15 recyclers.
+- [x] Crossing 30 fires `recycler_flagged` with your context (check with a temporary `@on` print, or with Deepesh's alerts once merged).
 
 ## Status
 

@@ -14,6 +14,7 @@ const NAV = [
     { id: "meter", label: "Tamper-proof meter", icon: "shield" },
     { id: "judge", label: "Judge mode", icon: "file" },
     { id: "alerts", label: "Alerts", icon: "alert" },
+    { id: "ledger", label: "Evidence ledger", icon: "lock" },
   ] },
   { group: "Brand intelligence", items: [
     { id: "brand", label: "Brand due diligence", icon: "store" },
@@ -26,7 +27,7 @@ const NAV = [
 // what each page is, as a working instrument: printed above its title
 const KIND = { map: "Geospatial intelligence", network: "Relationship analysis", physics: "Scientific instrument",
   meter: "Secure evidence console", brand: "Procurement intelligence", qr: "Field collection", satellite: "Remote sensing",
-  judge: "Live scoring", alerts: "Notification log" };
+  judge: "Live scoring", alerts: "Notification log", ledger: "Tamper-evident record" };
 const PAGES = Object.fromEntries(NAV.flatMap((g) => g.items.map((it) => [it.id, { ...it, group: g.group }])));
 // pages reached from the top bar, not the sidebar
 PAGES.signin = { id: "signin", label: "Sign in", group: "Account" };
@@ -37,7 +38,7 @@ const loaders = {
   physics: () => import("./pages/physics.js"), meter: () => import("./pages/meter.js"),
   brand: () => import("./pages/brand.js"), judge: () => import("./pages/judge.js"),
   signin: () => import("./pages/signin.js"), signup: () => import("./pages/signup.js"),
-  alerts: () => import("./pages/alerts.js"), qr: () => import("./pages/qr.js"), satellite: () => import("./pages/satellite.js"),
+  alerts: () => import("./pages/alerts.js"), ledger: () => import("./pages/ledger.js"), qr: () => import("./pages/qr.js"), satellite: () => import("./pages/satellite.js"),
 };
 
 let shell, view, crumbs, actions;

@@ -7,10 +7,10 @@ Hackathon demo (Code Rush): EPR-Forensics flags fake plastic-recycling certifica
 
 ## Current work
 - Goal: shortlisted for round 2 (team SKY-FLYERS). Build 3 features, one per person, each on its own branch, PRs into `master`
-- Plan: `handoff/README.md` (team rules) + one brief each: `handoff/judge-mode.md` (Aravindh, `feature/judge-mode`), `handoff/qr-scan.md` (Balaji, `feature/qr-scan`), `handoff/alerts-n8n.md` (Deepesh, `feature/alerts-n8n`)
+- Plan: `.project-memory/PLAN.md` (step 3: Balaji builds the evidence ledger, `handoff/ledger.md`, branch `feature/ledger`). Team rules: `handoff/README.md`; briefs: `judge-mode.md`, `alerts-n8n.md`, `ledger.md`
 - Done: ideathon deck + script; shared scaffold on `master`: `hub.py` (live dataset, `rebuild()`, `@route`, `@on("recycler_flagged")`), `bundle.py`, auto-loaded `features/*.py`, page + CSS stubs, nav entries; judge mode merged (PR #1, `features/judge.py`, `#/judge`); alerts merged (PR #2: `features/alerts.py`, `#/alerts`, `n8n/`; email + Telegram verified live); QR merged (PR #3, Android tested); integrated demo rehearsed on master; map.js NaN-on-leave fixed; roles merged (PR #4: sign-up/sign-in as Monitor/Plant/Company, alerts by role, private Telegram via Connect Telegram, no group chat, `.env` loader; verified live)
 - In progress: on a feature branch, progress lives in the **Status** section of that branch's brief, not here
-- Next: 1. iPhone Safari QR test together 2. full demo rehearsal with real n8n (sign up roles, Connect Telegram, Judge mode, QR, reset) 3. deck: mark working features on slide 9 + mention roles/Telegram
+- Next: see PLAN.md: ledger (Balaji), ledger head in alerts (Deepesh), iPhone QR test, full rehearsal, deck
 - Blockers / open questions: iPhone Safari QR test; slide 9 blue edges for working features; final-round rubric; where n8n runs (Cloud vs local)
 - Updated: 2026-12-11, Claude (Deepesh)
 
@@ -21,4 +21,5 @@ Hackathon demo (Code Rush): EPR-Forensics flags fake plastic-recycling certifica
 - Features never edit `server.py`: register endpoints with `hub.route`, mutate via `copy_data()` + `rebuild()`; never write `data/*.csv`.
 
 ## Topics
+- `PLAN.md`: the build plan; read before starting or finishing a step.
 - `history/`: what happened and why, one file per day; `history/SUMMARY.md` is one line per month. Search it, don't read it all (see RULES.md).

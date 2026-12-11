@@ -1,4 +1,4 @@
-"""Real QR scanning (owner: Balaji). See handoff/qr-scan.md.
+"""Real QR scanning (owner: Balaji). Brief: git show b18f64e:handoff/qr-scan.md
 
 A phone scans a pack's QR code; the scan is recorded against the brand and the
 recovery ledger on the QR ground truth page updates live.

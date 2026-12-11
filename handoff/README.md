@@ -2,13 +2,14 @@
 
 **For a teammate's Claude:** read this whole file first, then your feature's brief. Follow the ownership and merge rules below. Three people work on this repo at the same time.
 
-We were shortlisted for round 2. The working prototype (EPR-Forensics) already flags fake plastic-recycling certificates with 6 physics and data checks on simulated data. In the hackathon we build three features, one per person:
+We were shortlisted for round 2. The working prototype (EPR-Forensics) already flags fake plastic-recycling certificates with 6 physics and data checks on simulated data. In the hackathon we build features one per person:
 
-| Feature | Owner | Branch | Brief |
-|---|---|---|---|
-| Judge becomes the fraudster: invent a recycler, scored live | Aravindh | `feature/judge-mode` | [`judge-mode.md`](judge-mode.md) |
-| Real QR scanning from a phone, live recovery ledger | Balaji | `feature/qr-scan` | [`qr-scan.md`](qr-scan.md) |
-| Email + Telegram alerts through n8n when a recycler crosses score 30 | Deepesh | `feature/alerts-n8n` | [`alerts-n8n.md`](alerts-n8n.md) |
+| Feature | Owner | Branch | Brief | State |
+|---|---|---|---|---|
+| Judge becomes the fraudster: invent a recycler, scored live | Aravindh | `feature/judge-mode` | [`judge-mode.md`](judge-mode.md) | merged (PR #1) |
+| Real QR scanning from a phone, live recovery ledger | Balaji | `feature/qr-scan` | in git history: `git show b18f64e:handoff/qr-scan.md` | merged (PR #3) |
+| Email + Telegram alerts through n8n; accounts by role (Monitor, Plant, Company) | Deepesh | `feature/alerts-n8n`, `feature/roles` | [`alerts-n8n.md`](alerts-n8n.md) | merged (PR #2, #4) |
+| **Evidence ledger**: hash-chained record of certificates, meter readings and scans; tamper and double-sell demos | Balaji | `feature/ledger` | [`ledger.md`](ledger.md) | **to build** |
 
 What we promised the judges (slide 12 of the deck, `PRESENTATION_SCRIPT.md`): *"you invent a recycler, enter its power load, claims and truck trips, and our six checks score it live. That proves nothing is hardcoded"*; *"a waste picker scans a real pack on a phone, and the brand's recovery ledger updates live"*; *"when a recycler crosses the audit threshold, the regulator gets the audit notice by email and brands holding its certificates get"* a message. The deck and script originally said SMS; they now say Telegram (slides 9 and 12, notes, script).
 
@@ -53,7 +54,7 @@ def flagged(recycler_id, score, band, previous, reason, context): ...
 | Files | Owner |
 |---|---|
 | `features/judge.py`, `web/js/pages/judge.js`, `web/css/judge.css` | Aravindh |
-| `features/qr.py`, `web/js/pages/qr.js`, `web/css/qr-live.css`, new `web/scan.html` + `web/js/scan.js`, `web/js/vendor/` | Balaji |
+| `features/qr.py`, `web/js/pages/qr.js`, `web/css/qr-live.css`, `web/scan.html` + `web/js/scan.js`, `web/js/vendor/`; ledger: `features/ledger.py`, `web/js/pages/ledger.js`, `web/css/ledger.css` | Balaji |
 | `features/alerts.py`, `web/js/pages/alerts.js`, `web/css/alerts.css`, new `n8n/`; accounts: `features/accounts.py`, `web/js/auth.js`, `web/js/pages/signin.js` + `signup.js`, `web/css/auth.css` | Deepesh |
 | `hub.py`, `server.py`, `bundle.py`, `checks.py`, `web/js/core.js`, `web/js/app.js`, `web/css/app.css`, `web/css/pages.css`, `data/`, the `.pptx` | **shared: avoid editing** |
 
@@ -93,6 +94,7 @@ git fetch origin && git merge origin/master
 2. The checks score it live: Critical, with physics, mass balance and logistics red flags. It appears in the ranking and on the map.
 3. Because the score crossed 30, **alerts** fire: everyone it concerns hears within seconds: monitors, the plant's owner (the judge, if signed up as a plant) and the companies that bought from it, by email and, if they pressed Connect Telegram, a private Telegram message written for their role.
 4. Balaji hands the judge a phone. They scan a printed pack QR (or a real pack from a shop), and the brand's recovery ledger on **QR ground truth** ticks up live.
+5. On **Evidence ledger**, the judge tries to cheat the record: edits an old meter reading (the chain breaks at exactly that entry) and tries to sell an already-sold certificate to a second brand (refused). *"Physics catches the lie; the ledger makes sure it can't be rewritten or sold twice."*
 
 Rehearse this flow on the venue network early: phones and laptops must reach each other, and n8n must be reachable.
 

@@ -83,4 +83,5 @@ _Deepesh's Claude: keep this section current (what works, what's next, any block
 
 - 2026-12-11: done in code. `features/alerts.py` (event listener, background POST, dedupe, reset re-arms, `GET /api/alerts`, `POST /api/alerts/test`); `#/alerts` page; `n8n/epr-alerts.workflow.json` + `n8n/README.md`. Tested against a mock webhook: test alert, auto-alert on crossing 30 with the judge's email, no resend, reset, n8n down, URL unset. Workflow expressions checked against a real payload.
 - Config is env vars only: `N8N_WEBHOOK_URL`, `ALERT_REGULATOR_EMAIL`, `ALERT_TELEGRAM_CHAT_ID`, optional `EPR_PUBLIC_URL`.
-- n8n 2.29 running in Docker on Deepesh's laptop; workflow imported (CLI). Next: owner signup, Telegram bot + Gmail app-password credentials, Publish, real end-to-end test. Then slide 12 + script: SMS → Telegram (on `master`).
+- 2026-12-11: **real end-to-end test passed**. n8n 2.29 in Docker (container `n8n`), workflow published, Telegram (group "EPR brand alerts") + Gmail SMTP credentials set; test alert for R07 → email + Telegram both `sent`.
+- Next: trigger from Judge mode once `feature/judge-mode` merges; slide 12 + script SMS → Telegram; open PR into `master`. Then slide 12 + script: SMS → Telegram (on `master`).

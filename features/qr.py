@@ -56,6 +56,9 @@ DEMO_PACKS = [
 ]
 
 
+PRODUCTS = {s: p for _, s, _, _, p in DEMO_PACKS}   # serial -> product, for the phone's result card
+
+
 def demo_code(brand, serial, material, grams):
     return f"{PREFIX}|{serial}|{brand}|{material}|{grams}"
 
@@ -86,7 +89,7 @@ def parse_code(code):
         raise ValueError("code too long")
     if not code.upper().startswith(PREFIX + "|"):
         return {"registered": False, "serialised": False, "serial": None, "brand_id": None, "material": None,
-                "grams": None, "code": code}
+                "grams": None, "product": None, "code": code}
     parts = [p.strip() for p in code.split("|")]
     if len(parts) != 5:
         raise ValueError(f"an {PREFIX} code has 5 fields: {PREFIX}|serial|brand|material|grams")
@@ -96,8 +99,9 @@ def parse_code(code):
     grams = float(grams)
     if not 0 < grams <= 100_000:
         raise ValueError(f"pack weight {grams} g is out of range")
-    return {"registered": True, "serialised": True, "serial": serial.upper(), "brand_id": brand.upper(), "material": material.upper(),
-            "grams": grams, "code": code}
+    serial = serial.upper()
+    return {"registered": True, "serialised": True, "serial": serial, "brand_id": brand.upper(), "material": material.upper(),
+            "grams": grams, "product": PRODUCTS.get(serial), "code": code}
 
 
 def _brand_summary(bundle, brand_id):
@@ -198,7 +202,7 @@ def scan(req):
         q.loc[mask, "tonnes_scanned_back"] += kg / 1000
         rec = {"id": next(_ids), "time": _now(), "ts": time.time(), "serial": pack["serial"], "code": pack["code"],
                "registered": pack["registered"], "serialised": pack["serialised"], "brand_id": brand, "brand_name": names[brand],
-               "material": pack["material"], "material_name": MATERIALS.get(pack["material"] or "", pack["material"]),
+               "product": pack["product"], "material": pack["material"], "material_name": MATERIALS.get(pack["material"] or "", pack["material"]),
                "grams": pack["grams"], "kg": kg, "lat": lat, "lon": lon, "aggregator": aggregator,
                "month": month, "client": req.client}
         bundle = rebuild(d, reason="qr", context={"source": "qr", "brand_id": brand, "serial": pack["serial"]})

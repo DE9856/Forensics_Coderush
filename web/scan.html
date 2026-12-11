@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1b2e">
+  <title>Scan a pack · EPR-Forensics</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='5' fill='%231d6656'/%3E%3Cpath d='M15.2 7 10 15h4l-1.2 6L18 13h-4z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/qr-live.css">
+  <script src="/js/vendor/jsQR.js"></script>
+  <script type="module" src="/js/scan.js"></script>
+</head>
+<body class="qrl-scan-body">
+  <header class="qrl-top"><b>EPR-Forensics</b><span>Field scan</span></header>
+
+  <main class="qrl-scan">
+    <!-- 1. choose how to read the code -->
+    <section id="qrl-start">
+      <h1 class="qrl-h1">Scan a pack</h1>
+      <p class="qrl-lede">Photograph the QR code on a pack. Fill the frame and hold steady.</p>
+      <label class="qrl-big qrl-primary" id="qrl-photo-btn">
+        <input type="file" id="qrl-file" accept="image/*" capture="environment" class="qrl-vh">
+        Take photo of QR
+      </label>
+      <button type="button" class="qrl-big" id="qrl-cam-btn" hidden>Live camera</button>
+      <p class="qrl-note" id="qrl-cam-note" hidden>Live camera needs HTTPS. Use Take photo.</p>
+      <details class="qrl-type" id="qrl-type">
+        <summary>Type code</summary>
+        <label for="qrl-code-text" class="qrl-label">Code text</label>
+        <textarea id="qrl-code-text" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"
+                  placeholder="EPR1|7A41-90C2|B05|MLP|5"></textarea>
+        <button type="button" class="qrl-big" id="qrl-code-use">Use this code</button>
+      </details>
+      <p class="qrl-msg" id="qrl-start-msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 2. live camera -->
+    <section id="qrl-camera" hidden>
+      <div class="qrl-video"><video id="qrl-video" playsinline muted autoplay></video><i class="qrl-aim"></i></div>
+      <p class="qrl-lede" id="qrl-cam-msg">Point the camera at the QR code.</p>
+      <button type="button" class="qrl-big" id="qrl-cam-stop">Stop camera</button>
+    </section>
+
+    <!-- 3. what was read, and the form -->
+    <section id="qrl-pack" hidden>
+      <div class="qrl-card-r" id="qrl-pack-card"></div>
+      <form id="qrl-form" class="qrl-form" novalidate>
+        <div class="qrl-field" id="qrl-brand-field" hidden>
+          <label for="qrl-brand" class="qrl-label">Unregistered pack: which brand?</label>
+          <select id="qrl-brand" class="qrl-input"></select>
+        </div>
+        <div class="qrl-field">
+          <label for="qrl-kg" class="qrl-label" id="qrl-kg-label">Weight, kg</label>
+          <input id="qrl-kg" class="qrl-input" type="number" inputmode="decimal" min="0.001" max="5000" step="any">
+          <span class="qrl-hint" id="qrl-kg-hint"></span>
+        </div>
+        <div class="qrl-field">
+          <label for="qrl-agg" class="qrl-label">Aggregator name <span class="qrl-opt">(optional)</span></label>
+          <input id="qrl-agg" class="qrl-input" type="text" maxlength="40" autocomplete="off" placeholder="e.g. AG-0217">
+        </div>
+        <label class="qrl-check" id="qrl-gps-row" hidden>
+          <input type="checkbox" id="qrl-gps"> Attach my location
+        </label>
+        <p class="qrl-msg qrl-bad" id="qrl-form-msg" role="alert"></p>
+        <button type="submit" class="qrl-big qrl-primary" id="qrl-submit">Submit</button>
+        <button type="button" class="qrl-big qrl-ghost" id="qrl-cancel">Cancel</button>
+      </form>
+    </section>
+
+    <!-- 4. outcome -->
+    <section id="qrl-done" hidden>
+      <div class="qrl-outcome" id="qrl-outcome" role="status" aria-live="polite"></div>
+      <button type="button" class="qrl-big qrl-primary" id="qrl-next">Scan next</button>
+    </section>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

@@ -72,6 +72,7 @@ Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a
 | `n8n unreachable` | n8n isn't running, or the port isn't 5678 |
 | `HTTP 404` | The workflow isn't published (**Active** in n8n 1.x), or the path isn't `epr-alert` |
 | Email `failed: Invalid login` | Wrong app password, or 2-Step Verification is off |
+| apppasswords page says "not available for your account" | 2-Step Verification is off (a passkey isn't 2SV), or it only uses a security key: add phone/Authenticator as a step. Leave SMTP *Client Host Name* empty |
 | Telegram `failed: chat not found` | Wrong chat id, or nobody has messaged the bot / group yet |
 | getUpdates gives 404 | The token in the URL is wrong: no `<>`, `bot` directly before the token, full `digits:letters` token |
 | getUpdates has only a positive `id` | That's your private chat with the bot (`"type":"private"`). For the group: BotFather → Bot Settings → Group Privacy → off, re-add the bot, post in the group |

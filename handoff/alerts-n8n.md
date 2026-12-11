@@ -75,7 +75,7 @@ Setup notes:
 - [ ] Re-scoring the same recycler doesn't resend; reset re-arms it.
 - [ ] With n8n down or the URL unset, the app keeps working and the log shows the error.
 - [ ] `n8n/epr-alerts.workflow.json` and `n8n/README.md` are committed, with no secrets.
-- [ ] Slide 12 and the script say Telegram, not SMS.
+- [x] Slide 12 and the script say Telegram, not SMS (slide 9 too).
 
 ## Status
 

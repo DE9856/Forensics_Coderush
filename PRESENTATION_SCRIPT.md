@@ -122,7 +122,7 @@ First, judge becomes the fraudster: you invent a recycler, enter its power load,
 
 Second, QR ground truth: since July 2025, plastic packaging must carry a QR code. A waste picker scans a real pack on a phone, and the brand’s recovery ledger updates live. That turns our mockup into a working feature.
 
-Third, email and SMS alerts: when a recycler crosses the audit threshold, the regulator gets the audit notice by email and brands holding its certificates get an SMS.
+Third, email and Telegram alerts: when a recycler crosses the audit threshold, the regulator gets the audit notice by email and brands holding its certificates get a Telegram message.
 
 All three build on the scoring engine that already works. Back to Aravindh.
 

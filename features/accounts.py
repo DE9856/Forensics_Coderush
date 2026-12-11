@@ -74,13 +74,14 @@ def _entity_name(role, entity):
         return None
     if entity == PENDING:
         return "Plant to be created in Judge mode"
-    with hub.LOCK:
-        b = hub.STATE["bundle"]
-        if role == "plant":
-            r = next((x for x in b["recyclers"] if x["id"] == entity), None)
-            return r["name"] if r else None
-        br = next((x for x in b["brands"] if x["id"] == entity), None)
-        return br["name"] if br else None
+    # No hub.LOCK here: callers may hold _LOCK, and Judge mode holds hub.LOCK while alerts take _LOCK
+    # (opposite order = deadlock). The bundle is replaced whole on every rebuild, never edited, so one read is safe.
+    b = hub.STATE["bundle"]
+    if role == "plant":
+        r = next((x for x in b["recyclers"] if x["id"] == entity), None)
+        return r["name"] if r else None
+    br = next((x for x in b["brands"] if x["id"] == entity), None)
+    return br["name"] if br else None
 
 
 def public(a):
@@ -192,10 +193,9 @@ def create_account(body, demo=False):
     if role not in ROLES:
         raise BadInput("Pick a role: Monitor, Recycling plant or Company.")
     entity = (body.get("entity") or "").strip().upper() or None
-    with hub.LOCK:
-        b = hub.STATE["bundle"]
-        recyclers = {r["id"] for r in b["recyclers"]}
-        brands = {x["id"] for x in b["brands"]}
+    b = hub.STATE["bundle"]
+    recyclers = {r["id"] for r in b["recyclers"]}
+    brands = {x["id"] for x in b["brands"]}
     if role == "monitor":
         entity = None
     elif role == "plant":

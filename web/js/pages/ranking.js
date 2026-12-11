@@ -43,7 +43,7 @@ export function render(view, ctx) {
 
   const ticks = h("div.rk-ticks", { "aria-hidden": "true" },
     recyclers.map((r, i) => h("i" + (r.score >= THRESHOLD ? ".on" : ""), { style: { "--c": BAND_HEX[r.band], "--i": i } })));
-  const valueMax = 300;
+  const valueMax = Math.max(300, Math.ceil(impact.value_lakh[1] / 100) * 100);   // ₹3 cr, or more once judges add fraudsters
   const fastest = routes[0];
   const trio = h("div.rk-trio",
     h("div.rk-stat",
@@ -55,7 +55,7 @@ export function render(view, ctx) {
       h("div.tl", h("span.ref", "§03"), " Certificate value at stake"),
       h("div.rk-stat-v", `₹${fmt(impact.value_lakh[0])}–${fmt(impact.value_lakh[1])}`, h("span", " lakh")),
       h("div.rk-range", h("i.grow-x", { style: { left: `${(impact.value_lakh[0] / valueMax) * 100}%`, width: `${((impact.value_lakh[1] - impact.value_lakh[0]) / valueMax) * 100}%` } }),
-        h("span", { style: { left: "0" } }, "₹0"), h("span", { style: { right: "0" } }, "₹3 cr")),
+        h("span", { style: { left: "0" } }, "₹0"), h("span", { style: { right: "0" } }, `₹${valueMax / 100} cr`)),
       h("p", `At ₹${fmt(meta.price_range[0])}–${fmt(meta.price_range[1])} per tonne of certificate.`)),
     h("div.rk-stat",
       h("div.tl", h("span.ref", "§04"), " Impossible truck trips"),

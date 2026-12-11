@@ -77,3 +77,14 @@
 @keyframes au-blink { 50% { opacity: 0.15; } }
 @media (prefers-reduced-motion: reduce) { .au-wait::before { animation: none; } }
 @media (max-width: 560px) { .au-tg-link { grid-template-columns: 1fr; } }
+
+/* phones: the top bar must fit page actions + account in 390px */
+@media (max-width: 560px) {
+  .top-right { gap: 8px; min-width: 0; }
+  .page-actions { min-width: 0; }
+  .page-actions > * { min-width: 0; flex-shrink: 1; }
+  .page-actions .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .au-in { font-size: 0; gap: 0; padding: 0 8px; }
+  :is(.au-txt, .au-out) { display: none; }
+  .au-inbox { width: 28px; }
+}

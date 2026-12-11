@@ -34,7 +34,7 @@ export function render(view, ctx) {
   const who = h("section.panel.al-who",
     h("div.panel-head", h("h2.h-sec", "Who gets alerts"), h("a.btn.ghost", { href: session.user ? "#/signin" : "#/signup" },
       session.user ? `Signed in as ${session.user.name}` : "Create an account")),
-    h("div.tbl-wrap", h("table.tbl", h("thead", h("tr", h("th", "Name"), h("th", "Role"), h("th", "Plant or company"), h("th", "Gets"))), people)),
+    h("div.tbl-wrap", h("table.tbl", h("thead", h("tr", h("th", "Name"), h("th", "Role"), h("th", "Plant or company"), h("th", "Gets"), h("th", "Telegram"))), people)),
     peopleNote);
   const GETS = { monitor: "Every flagged recycler", plant: "Its own plant flagged", company: "Recyclers it bought from flagged" };
   async function drawPeople() {
@@ -45,7 +45,8 @@ export function render(view, ctx) {
         h("td", h("b", a.name), h("div.sub2.mono", a.email)),
         h("td", ROLE_SHORT[a.role]),
         h("td", a.entity && a.entity !== "judge" ? [h("span.mono", a.entity), " ", a.entity_name || ""] : a.entity_name || "–"),
-        h("td", GETS[a.role]))));
+        h("td", GETS[a.role]),
+        h("td", a.telegram ? h("span.al-ok", icon("check", 13), "linked") : h("span.muted", "email only")))));
     } catch (err) { console.error(err); }
   }
 

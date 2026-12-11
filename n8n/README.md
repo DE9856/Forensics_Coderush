@@ -3,12 +3,13 @@
 `epr-alerts.workflow.json` receives an alert from the app and sends two messages:
 
 ```
-Webhook (POST /webhook/epr-alert) → Audit notice to HTML → Send email → Telegram → Respond to app
+Webhook (POST /webhook/epr-alert) → Audit notice to HTML → Send email → Telegram messages → Telegram → Respond to app
 ```
 
-- **Email** goes to `regulator_email`, plus the judge's `notify_email` if they typed one. Subject and summary, then the full audit notice and a report link.
-- **Telegram** sends one message to `telegram_chat_id`: the recycler's band and score, each brand holding its certificates with tonnes, and the reasons.
-- If email or Telegram fails, the workflow carries on. It answers `{"email": "sent" | "failed: …", "telegram": …}`, and the app's **Alerts** page shows that.
+- **Email** goes to `regulator_email`, plus `notify_email`: a comma list of the judge's email and every account the flag concerns (monitors, the plant's owner, the companies that bought from it). Subject and summary, then the full audit notice and a report link.
+- **Telegram messages** (a Code node, source in `telegram-messages.js`) makes one message per entry in `telegram_targets`: the group gets the brand summary; a linked monitor, plant owner or company each get a message written for their role. **Telegram** sends each one.
+- If email or Telegram fails, the workflow carries on. It answers `{"email": "sent" | "failed: …", "telegram": "sent to N chats" | "failed: …" | null, "chats": […]}`, and the app's **Alerts** page shows that.
+- After editing `telegram-messages.js`, run `python n8n/build_workflow.py` to copy it into the JSON, then re-import (step 2).
 
 The app builds the payload in `features/alerts.py` (the contract is in `handoff/alerts-n8n.md`). Recipients come from the app's environment, so this JSON holds no addresses or secrets.
 
@@ -36,6 +37,8 @@ docker cp n8n/epr-alerts.workflow.json n8n:/tmp/wf.json
 docker exec n8n n8n import:workflow --input=/tmp/wf.json
 ```
 
+Re-importing over the existing workflow drops its credentials (the file has none): open **Send email** and **Telegram** and pick them again, then **Publish**. From Git Bash, put `MSYS_NO_PATHCONV=1` before `docker exec … /tmp/…`, or it rewrites the path. A CLI `publish:workflow` only takes effect after `docker restart n8n`.
+
 ## 3. Credentials
 
 **Telegram**
@@ -59,8 +62,11 @@ Start the app with the settings in the same PowerShell window:
 $env:N8N_WEBHOOK_URL = "http://localhost:5678/webhook/epr-alert"
 $env:ALERT_REGULATOR_EMAIL = "<inbox that plays the regulator>"
 $env:ALERT_TELEGRAM_CHAT_ID = "<group chat id from step 3>"
+$env:TELEGRAM_BOT_TOKEN = "<the same bot token>"   # for "Connect Telegram"; never commit it
 python server.py
 ```
+
+**Personal Telegram (accounts):** with `TELEGRAM_BOT_TOKEN` set, a signed-in user can press **Connect Telegram** on their account page (`#/signin`), open the bot (button or QR code) and press **Start**: the app reads that `/start <code>` with `getUpdates` and stores their chat id. The app only reads the bot's messages while a link is waiting, and the bot must have no webhook set (n8n only sends with it, so that's the default).
 
 Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a few seconds the email and the Telegram message arrive, and the row turns green.
 
@@ -75,4 +81,6 @@ Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a
 | apppasswords page says "not available for your account" | 2-Step Verification is off (a passkey isn't 2SV), or it only uses a security key: add phone/Authenticator as a step. Leave SMTP *Client Host Name* empty |
 | Telegram `failed: chat not found` | Wrong chat id, or nobody has messaged the bot / group yet |
 | getUpdates gives 404 | The token in the URL is wrong: no `<>`, `bot` directly before the token, full `digits:letters` token |
+| Connect Telegram says linking is off | `TELEGRAM_BOT_TOKEN` isn't set in the window that started `python server.py` |
+| Pressed Start, page keeps waiting | The link expired (15 min) or was already used: press Connect Telegram again. `GET /api/telegram` shows the last error (e.g. a webhook is set on the bot: `deleteWebhook`) |
 | getUpdates has only a positive `id` | That's your private chat with the bot (`"type":"private"`). For the group: BotFather → Bot Settings → Group Privacy → off, re-add the bot, post in the group |

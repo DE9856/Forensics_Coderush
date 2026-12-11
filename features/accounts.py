@@ -127,6 +127,16 @@ def _email(body):
     return e
 
 
+def set_telegram(account_id, chat_id):
+    """Store (or with None, clear) the Telegram chat an account's alerts go to. Returns the account or None."""
+    with _LOCK:
+        a = next((x for x in _db()["accounts"] if x["id"] == account_id), None)
+        if a:
+            a["telegram_chat_id"] = None if chat_id is None else str(chat_id)
+            _save()
+        return a
+
+
 # ------------------------------------------------------------------ who gets an alert
 def recipients(rid, brand_ids, context=None):
     """Accounts that should hear about recycler rid being flagged, each with the reason they get it."""

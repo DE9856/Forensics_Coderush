@@ -57,9 +57,23 @@
       "id": "76c35355-07f4-5b84-a195-81c35b4bc107"
     },
     {
+      "name": "Telegram messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a4551549-dd7e-5f84-be31-eaea46cec83e",
       "parameters": {
-        "chatId": "={{ $('Webhook').item.json.body.telegram_chat_id }}",
-        "text": "={{ '⚠️ EPR-Forensics alert\\n' + $('Webhook').item.json.body.recycler.name + ' (' + $('Webhook').item.json.body.recycler.id + ', ' + $('Webhook').item.json.body.recycler.state + ') is now ' + $('Webhook').item.json.body.recycler.band + ' risk: score ' + Math.round($('Webhook').item.json.body.recycler.score) + '/100.\\n\\n' + ($('Webhook').item.json.body.brands.length ? 'Brands holding its certificates:\\n' + $('Webhook').item.json.body.brands.map(b => '• ' + b.name + ': ' + Math.round(b.tonnes) + ' t').join('\\n') + '\\n\\nCheck these certificates before filing your EPR return.' : 'No brand holds its certificates yet.') + '\\n\\nWhy: ' + $('Webhook').item.json.body.recycler.reasons.map(r => r.label).join(', ') + '\\nReport: ' + $('Webhook').item.json.body.report_url }}",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Code node \"Telegram messages\" in epr-alerts.workflow.json (kept here so it can be read and tested).\n// One item per Telegram chat in the payload's telegram_targets, each with a message written for that reader:\n// the group gets the brand summary; a monitor, a plant owner and a company each get their own wording.\n// Copy changes into the workflow with: python n8n/build_workflow.py\nconst b = $('Webhook').first().json.body;\nconst r = b.recycler;\nconst score = Math.round(r.score);\nconst brands = b.brands || [];\nconst why = r.reasons.map((x) => '• ' + x.label + ': ' + x.text).join('\\n');\nconst tail = '\\n\\nReport: ' + b.report_url;\nconst t = (n) => Math.round(n).toLocaleString('en-IN') + ' t';\n\nfunction text(target) {\n  if (target.role === 'plant') {\n    return '⚠️ Your plant ' + r.name + ' (' + r.id + ') has been flagged for audit: ' + r.band + ' risk, score ' + score + '/100.\\n\\n'\n      + 'What the checks found:\\n' + why + '\\n\\nExpect the regulator to ask for your electricity bills, e-way bills and sales records.' + tail;\n  }\n  if (target.role === 'company') {\n    const mine = brands.find((x) => x.id === target.entity);\n    return '⚠️ Certificate risk: ' + r.name + ' (' + r.id + ', ' + r.state + ') is now ' + r.band + ' risk, score ' + score + '/100.\\n\\n'\n      + (mine ? 'You (' + mine.name + ') hold ' + t(mine.tonnes) + ' of EPR certificates from this recycler.' : 'You bought EPR certificates from this recycler.')\n      + ' If they are fake, your EPR return is short by that amount: check them before filing.\\n\\n'\n      + 'Why: ' + r.reasons.map((x) => x.label).join(', ') + tail;\n  }\n  if (target.role === 'monitor') {\n    return '⚠️ Audit recommended: ' + r.name + ' (' + r.id + ', ' + r.state + '), ' + r.band + ' risk, score ' + score + '/100'\n      + (r.previous_score == null ? ' (test alert).' : ' (was ' + Math.round(r.previous_score) + ').') + '\\n\\n'\n      + why + '\\n\\n' + (brands.length ? 'Brands exposed: ' + brands.map((x) => x.name + ' ' + t(x.tonnes)).join(', ') + '.' : 'No brand holds its certificates yet.')\n      + '\\nThe full audit notice is in your email.' + tail;\n  }\n  // the group: who holds this recycler's certificates\n  return '⚠️ EPR-Forensics alert\\n' + r.name + ' (' + r.id + ', ' + r.state + ') is now ' + r.band + ' risk: score ' + score + '/100.\\n\\n'\n    + (brands.length ? 'Brands holding its certificates:\\n' + brands.map((x) => '• ' + x.name + ': ' + t(x.tonnes)).join('\\n')\n      + '\\n\\nCheck these certificates before filing your EPR return.' : 'No brand holds its certificates yet.')\n    + '\\n\\nWhy: ' + r.reasons.map((x) => x.label).join(', ') + tail;\n}\n\nlet targets = b.telegram_targets;\nif (!targets) targets = b.telegram_chat_id ? [{ chat_id: String(b.telegram_chat_id), role: 'group', name: 'group' }] : [];\nif (!targets.length) return [{ json: { chat_id: '', text: '', none: true } }];\nreturn targets.map((x) => ({ json: { chat_id: String(x.chat_id), name: x.name, role: x.role, text: text(x) } }));\n"
+      },
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
         "additionalFields": {
           "appendAttribution": false
         }
@@ -68,7 +82,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        660,
+        880,
         0
       ],
       "onError": "continueRegularOutput",
@@ -77,14 +91,14 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { email: $('Send email').item.json.error ? 'failed: ' + ($('Send email').item.json.error.message || $('Send email').item.json.error) : 'sent', telegram: $('Telegram').item.json.error ? 'failed: ' + ($('Telegram').item.json.error.message || $('Telegram').item.json.error) : 'sent' } }}",
+        "responseBody": "={{ (() => { const e = $('Send email').first().json.error; const msgs = $('Telegram messages').all(); const sent = $('Telegram').all(); const bad = sent.filter(i => i.json.error); const none = msgs.length === 1 && msgs[0].json.none; return { email: e ? 'failed: ' + (e.message || e) : 'sent', telegram: none ? null : bad.length ? 'failed: ' + bad.length + ' of ' + sent.length + ' chats: ' + (bad[0].json.error.message || bad[0].json.error) : 'sent' + (sent.length > 1 ? ' to ' + sent.length + ' chats' : ''), chats: none ? [] : msgs.map((m, k) => ({ name: m.json.name, role: m.json.role, ok: !(sent[k] && sent[k].json.error) })) }; })() }}",
         "options": {}
       },
       "name": "Respond to app",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        880,
+        1100,
         0
       ],
       "id": "a0d0989b-ca1d-5555-b011-d24fbe0ea12a"
@@ -114,6 +128,17 @@
       ]
     },
     "Send email": {
+      "main": [
+        [
+          {
+            "node": "Telegram messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram messages": {
       "main": [
         [
           {

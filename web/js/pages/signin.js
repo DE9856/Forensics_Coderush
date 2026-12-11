@@ -1,6 +1,6 @@
 // Sign in (owner: Deepesh). When already signed in, shows the account and what it receives. See features/accounts.py.
 import { h, icon, reveal } from "../core.js";
-import { onAuth, session, signIn, signOut } from "../auth.js";
+import { api, onAuth, refreshUser, session, signIn, signOut } from "../auth.js";
 import { DEMO_HINT, ROLES } from "./signup.js";
 
 export function render(view) {
@@ -55,7 +55,8 @@ export function render(view) {
         u.role !== "monitor" ? [h("dt", u.role === "plant" ? "Plant" : "Company"),
           h("dd", u.entity && u.entity !== "judge" ? [h("span.mono", u.entity), " · ", u.entity_name] : u.entity_name || "–")] : null,
         h("dt", "Alerts"), h("dd", role.gets),
-        h("dt", "Telegram"), h("dd", u.telegram ? "Linked" : "Not linked yet: alerts come by email")),
+        h("dt", "Telegram"), h("dd", u.telegram ? "Linked: alerts also arrive as a private message" : "Not linked yet: alerts come by email")),
+      telegramBox(u),
       u.role === "plant" && u.entity === "judge"
         ? h("p.au-help", "Your plant doesn't exist yet. Create it in ", h("a", { href: "#/judge" }, "Judge mode"),
           " and type ", h("b", u.email), " as the email.") : null,
@@ -63,6 +64,68 @@ export function render(view) {
         h("button.btn", { type: "button", onclick: () => signOut() }, "Sign out")));
     return [card, rolesAside()];
   }
+}
+
+// "Connect Telegram": get a one-time t.me link, show it as a button and a QR code, wait until the bot links the chat
+function telegramBox(u) {
+  const box = h("div.au-tg");
+  if (u.telegram) {
+    box.append(h("button.btn", { type: "button", onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { await api("/api/auth/telegram/unlink", { method: "POST", body: {} }); } catch (err) { console.error(err); }
+      refreshUser();
+    } }, "Unlink Telegram"));
+    return box;
+  }
+  const msg = h("p.au-help");
+  const start = h("button.btn.primary", { type: "button", onclick: connect }, icon("arrowR"), h("span", "Connect Telegram"));
+  box.append(h("p.au-help", "Get your alerts as a private Telegram message too, written for your role."), start, msg);
+  return box;
+
+  async function connect() {
+    start.disabled = true;
+    msg.textContent = "";
+    let link;
+    try {
+      link = await api("/api/auth/telegram/link", { method: "POST", body: {} });
+    } catch (err) {
+      msg.replaceChildren(h("span.au-bad", err.message));
+      start.disabled = false;
+      return;
+    }
+    const qr = h("div.au-qr", { "aria-label": `QR code for ${link.url}` });
+    box.replaceChildren(
+      h("div.au-tg-link", qr, h("div",
+        h("b", `Open @${link.bot} and press Start`),
+        h("p.au-help", "On this computer, use the button. On your phone, scan the code. The link works once and expires in 15 minutes."),
+        h("a.btn.primary", { href: link.url, target: "_blank", rel: "noopener" }, h("span", "Open Telegram"), icon("arrowR")),
+        h("p.au-wait.mono", "Waiting for Start…"))));
+    loadQr().then((make) => {
+      const q = make(0, "M"); q.addData(link.url); q.make();
+      qr.innerHTML = q.createSvgTag({ cellSize: 1, margin: 2, scalable: true });
+    }).catch(() => qr.replaceChildren(h("span.mono.au-help", link.url)));
+    const until = Date.now() + link.expires_in * 1000;
+    const tick = async () => {
+      if (!box.isConnected) return;                       // page left or redrawn
+      if (Date.now() > until) { box.querySelector(".au-wait").textContent = "The link expired. Reload to try again."; return; }
+      try { if ((await api("/api/auth/me")).user?.telegram) { refreshUser(); return; } } catch { /* try again */ }
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2000);
+  }
+}
+
+let qrLib;
+function loadQr() {
+  qrLib ??= new Promise((ok, bad) => {
+    if (typeof window.qrcode === "function") return ok(window.qrcode);
+    const s = document.createElement("script");
+    s.src = "/js/vendor/qrcode.js";
+    s.onload = () => ok(window.qrcode);
+    s.onerror = () => { qrLib = null; bad(new Error("could not load /js/vendor/qrcode.js")); };
+    document.head.append(s);
+  });
+  return qrLib;
 }
 
 function rolesAside() {

@@ -63,3 +63,17 @@
 @media (max-width: 1100px) { .au-grid { grid-template-columns: minmax(0, 1fr); max-width: 620px; } }
 @media (max-width: 900px) { .au-txt, .au-out { display: none; } .au-chip { padding-left: 0; border-left: 0; } }
 @media (max-width: 560px) { .au-roles, .au-2 { grid-template-columns: 1fr; } .au-form { padding: 20px; } }
+
+/* Telegram linking */
+.au-tg { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.au-tg-link { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: start; }
+.au-tg-link > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.au-tg-link b { font-size: 14px; }
+.au-qr { width: 132px; height: 132px; background: #fff; border: 1px solid var(--line-2); display: grid; place-items: center; }
+.au-qr svg { width: 100%; height: 100%; display: block; }
+.au-wait { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.au-wait::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: var(--accent); animation: au-blink 1.2s steps(2) infinite; }
+.au-bad { color: var(--critical-ink); }
+@keyframes au-blink { 50% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .au-wait::before { animation: none; } }
+@media (max-width: 560px) { .au-tg-link { grid-template-columns: 1fr; } }

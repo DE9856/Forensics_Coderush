@@ -52,8 +52,12 @@ def build_payload(rid, previous, source, context):
     emails = [context.get("notify_email")] + [p["email"] for p in people]
     emails = [e for i, e in enumerate(emails) if e and e != regulator and e not in emails[:i]]
     group_chat = os.environ.get("ALERT_TELEGRAM_CHAT_ID") or None
-    chats = [group_chat] + [p["telegram_chat_id"] for p in people]
-    chats = [str(c) for i, c in enumerate(chats) if c and c not in chats[:i]]
+    # who n8n messages on Telegram: the group first, then each linked person (a chat once, even if listed twice)
+    targets = ([{"chat_id": str(group_chat), "name": "Brand alerts group", "role": "group", "why": "group"}] if group_chat else [])
+    for p in people:
+        if p["telegram_chat_id"] and all(t["chat_id"] != str(p["telegram_chat_id"]) for t in targets):
+            targets.append({"chat_id": str(p["telegram_chat_id"]), "name": p["name"], "role": p["role"], "why": p["why"],
+                            "entity": p.get("entity")})
     return {
         "event": "recycler_flagged",
         "sent_at": _now(),
@@ -66,7 +70,8 @@ def build_payload(rid, previous, source, context):
         "notify_email": ",".join(emails) or None,       # everyone but the regulator, comma-separated
         "regulator_email": regulator,
         "telegram_chat_id": group_chat,
-        "telegram_chat_ids": chats,                       # the group first, then each linked person
+        "telegram_chat_ids": [t["chat_id"] for t in targets],
+        "telegram_targets": targets,
         "recipients": [{"name": p["name"], "email": p["email"], "role": p["role"], "why": p["why"],
                         "telegram": bool(p["telegram_chat_id"])} for p in people],
         "source": context.get("source") or source,

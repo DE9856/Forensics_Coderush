@@ -8,11 +8,11 @@ Hackathon demo (Code Rush): EPR-Forensics flags fake plastic-recycling certifica
 ## Current work
 - Goal: shortlisted for round 2 (team SKY-FLYERS). Build 3 features, one per person, each on its own branch, PRs into `master`
 - Plan: `handoff/README.md` (team rules) + one brief each: `handoff/judge-mode.md` (Aravindh, `feature/judge-mode`), `handoff/qr-scan.md` (Balaji, `feature/qr-scan`), `handoff/alerts-n8n.md` (Deepesh, `feature/alerts-n8n`)
-- Done: ideathon deck + script; shared scaffold on `master`: `hub.py` (live dataset, `rebuild()`, `@route`, `@on("recycler_flagged")`), `bundle.py`, auto-loaded `features/*.py`, page + CSS stubs, nav entries
+- Done: ideathon deck + script; shared scaffold on `master`: `hub.py` (live dataset, `rebuild()`, `@route`, `@on("recycler_flagged")`), `bundle.py`, auto-loaded `features/*.py`, page + CSS stubs, nav entries; judge mode merged (PR #1, `features/judge.py`, `#/judge`); alerts merged (PR #2: `features/alerts.py`, `#/alerts`, `n8n/`; email + Telegram verified live)
 - In progress: on a feature branch, progress lives in the **Status** section of that branch's brief, not here
-- Next: each owner builds their brief's "Done when" list; then the integrated demo (README, last section)
-- Blockers / open questions: final-round rubric; where n8n runs (Cloud vs local); deck slide 12 + script still say SMS, switching to Telegram
-- Updated: 2026-12-11, Claude
+- Next: 1. wait for Balaji's QR PR, merge, rehearse integrated demo (`handoff/README.md` last section) 2. alerts v2 role sign-in (plan in `handoff/alerts-n8n.md` Status)
+- Blockers / open questions: final-round rubric; where n8n runs (Cloud vs local)
+- Updated: 2026-12-11, Claude (Deepesh)
 
 ## Rules & gotchas
 - On Windows, run `checks.py` with PYTHONIOENCODING=utf-8 or it crashes printing →.

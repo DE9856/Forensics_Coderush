@@ -10,7 +10,7 @@ We were shortlisted for round 2. The working prototype (EPR-Forensics) already f
 | Real QR scanning from a phone, live recovery ledger | Balaji | `feature/qr-scan` | [`qr-scan.md`](qr-scan.md) |
 | Email + Telegram alerts through n8n when a recycler crosses score 30 | Deepesh | `feature/alerts-n8n` | [`alerts-n8n.md`](alerts-n8n.md) |
 
-What we promised the judges (slide 12 of the deck, `PRESENTATION_SCRIPT.md`): *"you invent a recycler, enter its power load, claims and truck trips, and our six checks score it live. That proves nothing is hardcoded"*; *"a waste picker scans a real pack on a phone, and the brand's recovery ledger updates live"*; *"when a recycler crosses the audit threshold, the regulator gets the audit notice by email and brands holding its certificates get"* a message. The deck says SMS. We are switching to Telegram, so update slide 12 and the script before the final.
+What we promised the judges (slide 12 of the deck, `PRESENTATION_SCRIPT.md`): *"you invent a recycler, enter its power load, claims and truck trips, and our six checks score it live. That proves nothing is hardcoded"*; *"a waste picker scans a real pack on a phone, and the brand's recovery ledger updates live"*; *"when a recycler crosses the audit threshold, the regulator gets the audit notice by email and brands holding its certificates get"* a message. The deck and script originally said SMS; they now say Telegram (slides 9 and 12, notes, script).
 
 ## The app in 60 seconds
 
@@ -76,7 +76,7 @@ git fetch origin && git merge origin/master
 ```
 
 - Commit and push to **your branch only**. Never push straight to `master`.
-- When a piece works end to end, open a PR into `master` (`gh pr create --base master`), and someone else on the team merges it. Small PRs, often, beat one big PR at the end.
+- When a piece works end to end, open a PR into `master` (`gh pr create --base master`). Once it shows no conflicts, the author may merge it themselves (team decision, 2026-12-11), and should then tell the group chat. Small PRs, often, beat one big PR at the end.
 - Merge order is flexible: each feature runs alone. Alerts listen for an event that judge mode and QR trigger, but alerts can be tested by themselves with `POST /api/alerts/test`.
 - Never commit secrets: no Telegram bot token, SMTP password or n8n URL in code. Read them from environment variables. `.env` is already in `.gitignore`.
 - Don't touch the `.pptx` on feature branches. It is binary and can't be merged. Deepesh edits it on `master`.

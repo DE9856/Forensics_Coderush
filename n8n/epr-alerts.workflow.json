@@ -1,0 +1,144 @@
+{
+  "id": "EprForensicsAlrt",
+  "name": "EPR-Forensics alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "epr-alert",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "97d0147c-3f07-47e2-81ba-808ec39a3210",
+      "id": "37aed9ae-a2a1-520c-bca5-1723d89ba431"
+    },
+    {
+      "parameters": {
+        "mode": "markdownToHtml",
+        "markdown": "={{ $json.body.audit_notice_md }}",
+        "destinationKey": "notice_html",
+        "options": {}
+      },
+      "name": "Audit notice to HTML",
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "id": "0ec26c57-6563-57f7-b53d-dca3e7c61a10"
+    },
+    {
+      "parameters": {
+        "fromEmail": "EPR-Forensics <alerts@epr-forensics.local>",
+        "toEmail": "={{ [$('Webhook').item.json.body.regulator_email, $('Webhook').item.json.body.notify_email].filter(Boolean).join(',') }}",
+        "subject": "={{ '[EPR-Forensics] Audit recommended: ' + $('Webhook').item.json.body.recycler.name + ' (' + $('Webhook').item.json.body.recycler.id + ', ' + $('Webhook').item.json.body.recycler.band + ', score ' + Math.round($('Webhook').item.json.body.recycler.score) + ')' }}",
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:680px\"><p style=\"background:#1d6656;color:#fff;padding:10px 14px;margin:0\"><b>EPR-Forensics alert</b>: {{ $('Webhook').item.json.body.recycler.name }} crossed the audit threshold ({{ $('Webhook').item.json.body.recycler.previous_score == null ? 'test alert' : Math.round($('Webhook').item.json.body.recycler.previous_score) + ' → ' + Math.round($('Webhook').item.json.body.recycler.score) }}).</p>{{ $json.notice_html }}<p><a href=\"{{ $('Webhook').item.json.body.report_url }}\">Open the full recycler report</a></p><p style=\"color:#777;font-size:12px\">Sent automatically by EPR-Forensics through n8n. Demo with simulated data.</p></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "id": "76c35355-07f4-5b84-a195-81c35b4bc107"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Webhook').item.json.body.telegram_chat_id }}",
+        "text": "={{ '⚠️ EPR-Forensics alert\\n' + $('Webhook').item.json.body.recycler.name + ' (' + $('Webhook').item.json.body.recycler.id + ', ' + $('Webhook').item.json.body.recycler.state + ') is now ' + $('Webhook').item.json.body.recycler.band + ' risk: score ' + Math.round($('Webhook').item.json.body.recycler.score) + '/100.\\n\\n' + ($('Webhook').item.json.body.brands.length ? 'Brands holding its certificates:\\n' + $('Webhook').item.json.body.brands.map(b => '• ' + b.name + ': ' + Math.round(b.tonnes) + ' t').join('\\n') + '\\n\\nCheck these certificates before filing your EPR return.' : 'No brand holds its certificates yet.') + '\\n\\nWhy: ' + $('Webhook').item.json.body.recycler.reasons.map(r => r.label).join(', ') + '\\nReport: ' + $('Webhook').item.json.body.report_url }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "id": "5285c9f2-8afa-59c8-ae99-ac958431c40e"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { email: $('Send email').item.json.error ? 'failed: ' + ($('Send email').item.json.error.message || $('Send email').item.json.error) : 'sent', telegram: $('Telegram').item.json.error ? 'failed: ' + ($('Telegram').item.json.error.message || $('Telegram').item.json.error) : 'sent' } }}",
+        "options": {}
+      },
+      "name": "Respond to app",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "id": "a0d0989b-ca1d-5555-b011-d24fbe0ea12a"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Audit notice to HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit notice to HTML": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram": {
+      "main": [
+        [
+          {
+            "node": "Respond to app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

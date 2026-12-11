@@ -58,8 +58,12 @@ class Handler(BaseHTTPRequestHandler):
             req = SimpleNamespace(method=method, path=u.path, query={k: v[0] for k, v in parse_qs(u.query).items()},
                                   body=body, raw=raw, headers=self.headers, client=self.client_address[0])
             out = fn(req)
-        except (ValueError, KeyError, TypeError) as e:
-            out = (400, {"error": f"{type(e).__name__}: {e}"})
+        except json.JSONDecodeError:
+            out = (400, {"error": "The request body isn't valid JSON."})
+        except KeyError as e:
+            out = (400, {"error": f"Missing field {e}."})
+        except (ValueError, TypeError) as e:
+            out = (400, {"error": str(e)})
         except Exception as e:
             traceback.print_exc()
             out = (500, {"error": f"{type(e).__name__}: {e}"})
@@ -84,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
             if rid not in set(ranking.recycler_id):
                 return self.json({"error": f"unknown recycler {rid!r}"}, 404)
             return self.send(200, audit_notice(rid, d, ranking), "text/markdown; charset=utf-8")
+        if u.path.startswith("/api/"):
+            return self.json({"error": "not found"}, 404)
         path = os.path.normpath(os.path.join(WEB, u.path.lstrip("/") or "index.html"))
         if not path.startswith(WEB) or not os.path.isfile(path):
             path = os.path.join(WEB, "index.html")

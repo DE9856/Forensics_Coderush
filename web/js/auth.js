@@ -70,12 +70,17 @@ export function accountChip() {
     clearTimeout(timer);
     if (!session.user) return;
     try { unread((await api("/api/inbox")).unread); } catch { /* server restarting: try again */ }
-    timer = setTimeout(poll, 4000);
+    timer = setTimeout(poll, 3000);
   }
+  pokers.add(poll);
   onAuth(draw);
   draw(session.user);
   return el;
 }
+
+const pokers = new Set();
+/** Check the inbox now instead of at the next poll (call after something sent an alert). */
+export function pokeInbox() { for (const f of pokers) f(); }
 
 /** Update the inbox badge everywhere (the inbox page calls this after marking messages read). */
 export function unread(n) {

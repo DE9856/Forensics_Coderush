@@ -77,18 +77,38 @@ A hash chain on our own server can still be rewritten *by us* (recompute every h
 
 ## Done when
 
-- [ ] Genesis chain built at startup; head hash identical across two restarts and after `POST /api/reset`
-- [ ] `GET /api/ledger/verify` says intact; after `tamper` it names the exact broken entry; after `untamper` it's intact again
-- [ ] A tampered meter entry also shows `signature_ok: false`
-- [ ] Reselling `T00001` from R09 gets a 409 naming the holder and entry; a legitimate sale by the holder appends an entry
-- [ ] Judge mode's Shady Plastics appends `recycler_added` + its certificates and transfers + a `score` entry; deleting it appends `recycler_removed` and removes nothing
-- [ ] A QR scan appends a `qr_scan` entry
-- [ ] `#/ledger` page: head, verify, entries table, tamper and double-sell demos; no console errors
-- [ ] (Stretch) head anchored via OpenTimestamps, with an offline fallback
-- [ ] Merged `master` into the branch, PR opened, everyone told in the group chat
+- [x] Genesis chain built at startup; head hash identical across two restarts and after `POST /api/reset`
+- [x] `GET /api/ledger/verify` says intact; after `tamper` it names the exact broken entry; after `untamper` it's intact again
+- [x] A tampered meter entry also shows `signature_ok: false`
+- [x] Reselling `T00001` from R09 gets a 409 naming the holder and entry; a legitimate sale by the holder appends an entry
+- [x] Judge mode's Shady Plastics appends `recycler_added` + its certificates and transfers + a `score` entry; deleting it appends `recycler_removed` and removes nothing
+- [x] A QR scan appends a `qr_scan` entry
+- [x] `#/ledger` page: head, verify, entries table, tamper and double-sell demos; no console errors
+- [ ] (Stretch) head anchored via OpenTimestamps, with an offline fallback. *Not done: we anchor on Polygon Amoy (testnet) instead, with off/offline fallbacks (see Status).*
+- [ ] Merged `master` into the branch, PR opened, everyone told in the group chat. *`master` merged; the PR is opened from the compare link because `gh` isn't installed; the group chat still needs telling.*
 
 ## Status
 
 _Balaji's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
 - 2026-12-11: brief written; stubs (`features/ledger.py`, `web/js/pages/ledger.js`, `web/css/ledger.css`, nav entry, CSS link) on `master`. Not started.
+- 2026-12-11, **stage 1 done (chain core, genesis, verify)** in `features/ledger.py`:
+  - Genesis built at import from `checks.load_data()`: **453 entries** (180 issue + 211 transfer + 62 meter), order (date, kind, id), `ts` from the data, every value converted to plain str/int/float first. Startup prints `[ledger] genesis: 453 entries, head 3673d66eed23eeb2`.
+  - **Genesis head: `3673d66eed23eeb2f4f06c29bdd4e4c7d23b048c229b92e8aae1f383ce52f4be`**. Identical across two server starts and after `POST /api/reset`.
+  - `GET /api/ledger?kind=&limit=50&before=` (newest first; 400 on an unknown kind or bad number) and `GET /api/ledger/verify` (`ok:true, length, head, signatures{checked, failed}`; on a break: `broken_at`, `reason` "hash mismatch" / "prev link", `expected`, `found`, and `signature_ok` for meter entries). Editing M0001's kwh in memory gives broken_at 345, hash mismatch, signature_ok false.
+  - `head()` for alerts: the current head hash, or `""` if the chain is empty.
+  - Starting band and score per recycler saved in `START_BANDS` (from `checks.run_all`) for stage 2's `score` entries.
+  - Own `threading.Lock`, never `hub.LOCK`. If genesis fails, it prints the traceback and keeps an empty chain; the server and other features still start (tested).
+  - Read-only towards the app: no `@on` listeners yet. Before/after diff of every existing GET route, `/api/data`, `/api/audit`, `/api/meter/verify`, a QR scan + 409 duplicate, and reset: all 20 responses identical.
+- 2026-12-11, **stage 2 done (live entries, lots, double-sell, tamper, rewrite, witnesses)**. Genesis head is unchanged (`3673d66eed23eeb2…`, 453 entries).
+  - **Live entries** (`@on("rebuilt")`): `judge` appends `recycler_added`, then any issue/transfer rows the chain doesn't hold yet. Shady Plastics adds 1 + 12 + 39 entries plus a `score` entry (None → CRITICAL). A second judge recycler adds only its own rows. `judge_delete` appends `recycler_removed`: nothing is removed or edited, and the removed recycler's lots become void. `qr` appends a `qr_scan` (code, material, grams, kg; `qr.py` now passes these in its rebuild context). After every rebuild except reset, a `score` entry is appended for each band change. `reset` rebuilds the genesis chain, giving the same head.
+  - The listener works out all new entries before appending, so a failure appends nothing. It prints the traceback and never raises into hub. It reads `hub.STATE` before taking `_CHAIN_LOCK`, never the other way round.
+  - **Certificate lots** (one transfer_id = one lot; 1 certificate = 1 t): `GET /api/ledger/certificate?id=` and `POST /api/ledger/transfer`. R09 reselling T00001 gets 409 "Refused: lot T00001 was already sold to Spicenest Foods on 2025-04-01 (ledger entry #15)". A sale by the real holder appends a `via: "ledger"` entry; ledger only, with no rescoring.
+  - **Demo:** `POST /api/ledger/tamper` changes data without re-hashing: M0001 kwh → 9000 breaks the chain at #345 with `signature_ok: false`. `POST /api/ledger/rewrite` re-hashes the chain, so verify says ok, but `witness_ok: false` (the "server start log" witness no longer matches) and the meter signature still fails. `POST /api/ledger/untamper` restores everything, and the head is back to its pre-tamper value.
+  - `witness(via)` is public, for alerts to record the head each time it sends one.
+  - Before/after diff of every existing route, a QR scan with its 409 duplicate, a judge add/delete and a reset: all 28 responses identical.
+  - **Pre-existing, not ledger:** with a judge ring recycler present, `/api/data` lists certificate rings in an order that depends on Python's hash seed (`nx.simple_cycles` in `checks.py`), so R12's ring reason text can change between runs. That's why the diff was run with `PYTHONHASHSEED=0` on both sides.
+- 2026-12-11, **stage 3 part A done (Polygon Amoy anchor)**: `POST/GET /api/ledger/anchor`. The anchor is a 0-value self-transaction carrying `EPRL` + 4-byte length + 32-byte head. It is sent from a background thread, only after the chain-id check returns 80002. A confirmed anchor becomes a witness, and verify re-reads it on-chain (`chain_checked`). Genesis anchor: tx `0x41efef85e7dfbf48220f6589a1df6667215d1961ec1471d2a00bdfa40fc0c167`, block 55186452, confirmed in about 6 s from wallet `0x6fa045726eF3F0d84eb100e159517930C249b665` (https://amoy.polygonscan.com/tx/0x41efef85e7dfbf48220f6589a1df6667215d1961ec1471d2a00bdfa40fc0c167). An earlier test anchor `0x1dc0c2e5…` (block 55185421, sent before the key in `.env` was re-entered) is superseded; it shows the same wallet address. Anchors live in memory, so after a server restart press Anchor again. Rewrite → the Amoy witness fails. The anchor goes "off" when there's no valid key and "offline" when the RPC is unreachable; nothing crashes. `eth-account` is in requirements.txt (optional).
+- 2026-12-11, **stage 3 part B done (the `#/ledger` page)**: head panel with Verify (green/red banner, witnesses with "checked on-chain"), public anchor panel ("off"/"offline" shown in grey), entries table (kind filter, Load older, red tampered/broken rows, "Show entry #N" jump), tamper/rewrite/undo demo, double-sell demo with lot history. It polls every 3 s, stops when you leave the page, and works at 390 px. Browser test: 37/37 passed with 0 console errors. Judge add/delete and a QR scan show up within about 3 s. The before/after diff of existing routes is identical (30 responses).
+  - Anchor button tested in the browser after the key in `.env` was fixed: spinner and "waiting for block…" while pending, then an explorer link after about 4 s (tx `0x474b1c1c…`, block 55186470). The witness list shows it as "checked on-chain", and after a rewrite both witnesses turn red. Browser test 38/38 passed with 0 console errors.
+- Next: open the PR into `master` and tell the group chat. Then Deepesh calls `head()` / `witness("alert email")` from alerts.

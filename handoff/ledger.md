@@ -92,3 +92,12 @@ A hash chain on our own server can still be rewritten *by us* (recompute every h
 _Balaji's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
 - 2026-12-11: brief written; stubs (`features/ledger.py`, `web/js/pages/ledger.js`, `web/css/ledger.css`, nav entry, CSS link) on `master`. Not started.
+- 2026-12-11, **stage 1 done (chain core, genesis, verify)** in `features/ledger.py`:
+  - Genesis built at import from `checks.load_data()`: **453 entries** (180 issue + 211 transfer + 62 meter), order (date, kind, id), `ts` from the data, every value converted to plain str/int/float first. Startup prints `[ledger] genesis: 453 entries, head 3673d66eed23eeb2`.
+  - **Genesis head: `3673d66eed23eeb2f4f06c29bdd4e4c7d23b048c229b92e8aae1f383ce52f4be`**. Identical across two server starts and after `POST /api/reset`.
+  - `GET /api/ledger?kind=&limit=50&before=` (newest first; 400 on an unknown kind or bad number) and `GET /api/ledger/verify` (`ok:true, length, head, signatures{checked, failed}`; on a break: `broken_at`, `reason` "hash mismatch" / "prev link", `expected`, `found`, and `signature_ok` for meter entries). Editing M0001's kwh in memory gives broken_at 345, hash mismatch, signature_ok false.
+  - `head()` for alerts: the current head hash, or `""` if the chain is empty.
+  - Starting band and score per recycler saved in `START_BANDS` (from `checks.run_all`) for stage 2's `score` entries.
+  - Own `threading.Lock`, never `hub.LOCK`. If genesis fails, it prints the traceback and keeps an empty chain; the server and other features still start (tested).
+  - Read-only towards the app: no `@on` listeners yet. Before/after diff of every existing GET route, `/api/data`, `/api/audit`, `/api/meter/verify`, a QR scan + 409 duplicate, and reset: all 20 responses identical.
+- Next, stage 2: `@on("rebuilt")` listener (reset → rebuild genesis; judge → `recycler_added` + new issue/transfer + `recycler_removed`; qr → `qr_scan`; `score` entries on band changes), `certificate`, `transfer` (409 double-sell), `tamper` / `untamper` routes. Then stage 3: the `#/ledger` page. Stretch: OpenTimestamps anchor.

@@ -3,7 +3,8 @@
 A phone scans a pack's QR code; the scan is recorded against the brand and the
 recovery ledger on the QR ground truth page updates live.
 
-Our printed demo packs carry   EPR1|<serial>|<brand_id>|<material>|<grams>   e.g. EPR1|7A41-90C2|B05|MLP|200
+Our printed demo packs carry   EPR1|<serial>|<brand_id>|<material>|<grams>   e.g. EPR1|7A41-90C2|B05|MLP|5
+where <grams> is the weight of the plastic packaging itself (what the recovery ledger counts), not of the product.
 Any other code (a real shop pack, usually a brand URL) is "unregistered" and "unserialised": the phone asks
 which brand it belongs to and sends brand_id. Every unit of a product usually carries the same URL, so such a
 code can't prove uniqueness and is never put in the permanent dedupe set: two packs of the same product are both
@@ -13,21 +14,51 @@ Endpoints
     GET  /api/qr/check?code=...   parse a code and say whether it was already scanned (records nothing)
     POST /api/qr/scan             {code, brand_id?, kg?, aggregator?, lat?, lon?} -> records it, or 409 on a duplicate
     GET  /api/qr/scans            {scans, rejected, stats, seq}: newest first, for the dashboard to poll
+    GET  /api/qr/sheet            printable A4 sheet of the DEMO_PACKS codes (?format=json for the list)
 
 The scan log is in memory only and is cleared by POST /api/reset, like every other live change.
 """
 import datetime as dt
+import html
 import itertools
 import time
 
 from hub import LOCK, STATE, copy_data, on, rebuild, route
 
 PREFIX = "EPR1"
-MATERIALS = {"MLP": "Multilayer plastic", "LAM": "Laminated film", "PET": "PET bottle", "HDPE": "HDPE",
+MATERIALS = {"MLP": "Multilayer plastic", "LAM": "Laminated film", "PET": "Polyester (PET)", "HDPE": "High-density PE",
              "LDPE": "LDPE film", "PP": "Polypropylene", "PS": "Polystyrene", "OTH": "Other plastic"}
 MAX_KG = 5000.0          # one weighed bale, at most; anything bigger is a typo
 RESUBMIT_S = 10          # an unserialised code resent by the same client within this window is a double tap
 KEEP_REJECTED = 50
+
+# Printed demo packs: fixed serials, so a printed sheet stays valid across restarts (a reset makes them scannable
+# again). (brand_id, serial, material, grams of plastic packaging, product shown on the sheet only)
+DEMO_PACKS = [
+    ("B01", "3C7E-12A9", "PET", 24, "Lemon soda bottle, 500 ml"),
+    ("B01", "3C7E-4B60", "PET", 38, "Cola bottle, 1.25 L"),
+    ("B01", "3C7F-08D3", "LDPE", 18, "Shrink wrap, 6 cans"),
+    ("B02", "5A12-C0E4", "HDPE", 42, "Shampoo bottle, 340 ml"),
+    ("B02", "5A12-D71B", "LAM", 9, "Toothpaste tube, 150 g"),
+    ("B02", "5A13-2F88", "PP", 27, "Face cream jar, 100 g"),
+    ("B03", "8D04-6E21", "MLP", 6, "Potato chips pouch, 52 g"),
+    ("B03", "8D04-93B7", "MLP", 14, "Nachos family pack, 150 g"),
+    ("B03", "8D05-1AC0", "PP", 11, "Cookie tray, 200 g"),
+    ("B04", "2B90-5D3F", "PET", 18, "Mineral water, 1 L"),
+    ("B04", "2B90-A812", "PET", 32, "Mineral water, 2 L"),
+    ("B04", "2B91-07E6", "PET", 650, "Water jar, 20 L"),
+    ("B05", "7A41-90C2", "MLP", 5, "Masala pouch, 100 g"),
+    ("B05", "7A41-90C9", "MLP", 8, "Masala pouch, 200 g"),
+    ("B05", "3F08-11D4", "LAM", 4, "Tea sachet strip, 10 x 2 g"),
+    ("B06", "6E27-4C15", "HDPE", 55, "Liquid detergent bottle, 1 L"),
+    ("B06", "6E27-8B02", "LDPE", 12, "Detergent powder pouch, 1 kg"),
+    ("B06", "6E28-03FA", "PP", 30, "Dishwash bar tub, 500 g"),
+]
+
+
+def demo_code(brand, serial, material, grams):
+    return f"{PREFIX}|{serial}|{brand}|{material}|{grams}"
+
 
 SCANS = []               # oldest first; served newest first
 REJECTED = []            # duplicate attempts, so both screens can show them
@@ -194,6 +225,57 @@ def scans(req):
                       "count_today": sum(s["time"].startswith(today) for s in log),
                       "kg_today": sum(s["kg"] for s in log if s["time"].startswith(today)),
                       "unserialised": sum(not s["serialised"] for s in log), "duplicates": len(rej)}}
+
+
+@route("GET", "/api/qr/sheet")
+def sheet(req):
+    names = _brand_names()
+    packs = [{"code": demo_code(b, s, m, g), "serial": s, "brand_id": b, "brand_name": names[b], "material": m,
+              "material_name": MATERIALS[m], "grams": g, "product": p} for b, s, m, g, p in DEMO_PACKS]
+    if req.query.get("format") == "json":
+        return {"packs": packs}
+    e = html.escape
+    pages = []
+    for i in range(0, len(packs), 9):    # 3 brands x 3 packs per A4 page
+        cards = "".join(
+            f'<figure class="qrl-card" data-code="{e(x["code"])}"><div class="qrl-card-qr" aria-label="QR code {e(x["code"])}"></div>'
+            f'<figcaption><b>{e(x["brand_name"])}</b><span>{e(x["product"])}</span>'
+            f'<span>{e(x["material"])} · {e(x["material_name"])} · {x["grams"]} g plastic</span>'
+            f'<span class="qrl-card-serial">{e(x["serial"])} · {e(x["brand_id"])}</span></figcaption></figure>'
+            for x in packs[i:i + 9])
+        pages.append(f'<section class="qrl-sheet-page"><div class="qrl-sheet-grid">{cards}</div></section>')
+    doc = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPR-Forensics · demo pack QR codes</title>
+<link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/qr-live.css">
+<style>@page {{ size: A4 portrait; margin: 10mm; }}</style>
+<script src="/js/vendor/qrcode.js"></script>
+</head><body class="qrl-sheet-body">
+<header class="qrl-sheet-head qrl-noprint">
+  <h1>Demo pack QR codes</h1>
+  <p>{len(packs)} packs, 3 per brand, in our <code>{PREFIX}|serial|brand|material|grams</code> format. The serials are fixed,
+  so this sheet stays valid after a server restart. Each code is accepted once; <b>Reset</b> in the app makes them scannable again.</p>
+  <p>Print on <b>A4 at 100% scale</b> ("Actual size", not "Fit to page"), cut along the dashed lines, and stick the codes on packs.
+  Only the codes print. Scan them with <a href="/scan.html">/scan.html</a> on a phone.</p>
+  <p><button class="qrl-btn" onclick="window.print()">Print</button> <span id="qrl-sheet-status"></span></p>
+</header>
+<main class="qrl-sheet">{"".join(pages)}</main>
+<script>
+(function () {{
+  var status = document.getElementById("qrl-sheet-status"), n = 0;
+  if (typeof qrcode !== "function") {{ status.textContent = "Could not load /js/vendor/qrcode.js: codes not drawn."; return; }}
+  document.querySelectorAll(".qrl-card").forEach(function (el) {{
+    var q = qrcode(0, "Q");              // auto version, 25% error correction for creased packs
+    q.addData(el.dataset.code, "Byte");
+    q.make();
+    el.querySelector(".qrl-card-qr").innerHTML = q.createSvgTag({{ cellSize: 1, margin: 4, scalable: true }});
+    n++;
+  }});
+  status.textContent = n + " codes ready.";
+}})();
+</script>
+</body></html>"""
+    return 200, doc, "text/html; charset=utf-8"
 
 
 @on("rebuilt")

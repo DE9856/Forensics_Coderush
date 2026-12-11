@@ -73,3 +73,5 @@ Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a
 | `HTTP 404` | The workflow isn't published (**Active** in n8n 1.x), or the path isn't `epr-alert` |
 | Email `failed: Invalid login` | Wrong app password, or 2-Step Verification is off |
 | Telegram `failed: chat not found` | Wrong chat id, or nobody has messaged the bot / group yet |
+| getUpdates gives 404 | The token in the URL is wrong: no `<>`, `bot` directly before the token, full `digits:letters` token |
+| getUpdates has only a positive `id` | That's your private chat with the bot (`"type":"private"`). For the group: BotFather → Bot Settings → Group Privacy → off, re-add the bot, post in the group |

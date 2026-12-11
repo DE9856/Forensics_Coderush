@@ -77,15 +77,15 @@ A hash chain on our own server can still be rewritten *by us* (recompute every h
 
 ## Done when
 
-- [ ] Genesis chain built at startup; head hash identical across two restarts and after `POST /api/reset`
-- [ ] `GET /api/ledger/verify` says intact; after `tamper` it names the exact broken entry; after `untamper` it's intact again
-- [ ] A tampered meter entry also shows `signature_ok: false`
-- [ ] Reselling `T00001` from R09 gets a 409 naming the holder and entry; a legitimate sale by the holder appends an entry
-- [ ] Judge mode's Shady Plastics appends `recycler_added` + its certificates and transfers + a `score` entry; deleting it appends `recycler_removed` and removes nothing
-- [ ] A QR scan appends a `qr_scan` entry
-- [ ] `#/ledger` page: head, verify, entries table, tamper and double-sell demos; no console errors
-- [ ] (Stretch) head anchored via OpenTimestamps, with an offline fallback
-- [ ] Merged `master` into the branch, PR opened, everyone told in the group chat
+- [x] Genesis chain built at startup; head hash identical across two restarts and after `POST /api/reset`
+- [x] `GET /api/ledger/verify` says intact; after `tamper` it names the exact broken entry; after `untamper` it's intact again
+- [x] A tampered meter entry also shows `signature_ok: false`
+- [x] Reselling `T00001` from R09 gets a 409 naming the holder and entry; a legitimate sale by the holder appends an entry
+- [x] Judge mode's Shady Plastics appends `recycler_added` + its certificates and transfers + a `score` entry; deleting it appends `recycler_removed` and removes nothing
+- [x] A QR scan appends a `qr_scan` entry
+- [x] `#/ledger` page: head, verify, entries table, tamper and double-sell demos; no console errors
+- [ ] (Stretch) head anchored via OpenTimestamps, with an offline fallback. *Not done: we anchor on Polygon Amoy (testnet) instead, with off/offline fallbacks (see Status).*
+- [ ] Merged `master` into the branch, PR opened, everyone told in the group chat. *`master` merged; the PR is opened from the compare link because `gh` isn't installed; the group chat still needs telling.*
 
 ## Status
 

@@ -3,19 +3,21 @@ Shared memory for this folder. Before editing anything in `.project-memory/`, re
 Asked about the project's past? If the answer isn't below or in a topic file, search `.project-memory/history/` for the key words before saying it isn't recorded.
 
 ## Overview
-Hackathon demo (Code Rush): EPR-Forensics flags fake plastic-recycling certificates with 6 physics/data checks on simulated data. Python stdlib server `server.py` + vanilla JS UI in `web/`; checks in `checks.py`. Run: `python server.py` → http://127.0.0.1:8600. Background: `HANDOFF_EPR_Forensics_Demo.md`.
+Hackathon demo (Code Rush): EPR-Forensics flags fake plastic-recycling certificates with 6 physics/data checks on simulated data. Python stdlib server `server.py` + vanilla JS UI in `web/`; checks in `checks.py`; live state in `hub.py`. Run: `python server.py` → http://127.0.0.1:8600. Background: `HANDOFF_EPR_Forensics_Demo.md`.
 
 ## Current work
-- Goal: ideathon-round pitch (team SKY-FLYERS: Aravindh, Balaji, Deepesh), then build 3 features in the hackathon
-- Plan: none
-- Done: demo script; 15-slide deck (8 = risk score, 11 = hackathon plan, 15 = appendix), presenter-tagged notes; `PRESENTATION_SCRIPT.md` (~10.5 min); demo via `python server.py`
-- In progress: slide 11 (screenshots, moved by user) header + notes and slide 10 notes: re-run scratchpad `fix_order.py` on the user's latest deck once it is closed in PowerPoint
-- Next: 1. hackathon: judge-becomes-fraudster (`POST /api/recycler`, re-run `checks.run_all`), real QR scan page, email & SMS alerts on crossing score 30 — one member each
-- Blockers / open questions: which rubric scores today's round (if functionality/demo counts, do a 60 s live demo on slide 10); who owns which feature; SMS provider
+- Goal: shortlisted for round 2 (team SKY-FLYERS). Build 3 features, one per person, each on its own branch, PRs into `master`
+- Plan: `handoff/README.md` (team rules) + one brief each: `handoff/judge-mode.md` (Aravindh, `feature/judge-mode`), `handoff/qr-scan.md` (Balaji, `feature/qr-scan`), `handoff/alerts-n8n.md` (Deepesh, `feature/alerts-n8n`)
+- Done: ideathon deck + script; shared scaffold on `master`: `hub.py` (live dataset, `rebuild()`, `@route`, `@on("recycler_flagged")`), `bundle.py`, auto-loaded `features/*.py`, page + CSS stubs, nav entries
+- In progress: on a feature branch, progress lives in the **Status** section of that branch's brief, not here
+- Next: each owner builds their brief's "Done when" list; then the integrated demo (README, last section)
+- Blockers / open questions: final-round rubric; where n8n runs (Cloud vs local); deck slide 12 + script still say SMS, switching to Telegram
 - Updated: 2026-12-11, Claude
 
 ## Rules & gotchas
 - On Windows, run `checks.py` with PYTHONIOENCODING=utf-8 or it crashes printing →.
+- On a `feature/*` branch: don't edit this file (3-way conflicts); edit only your own files (ownership table in `handoff/README.md`).
+- Features never edit `server.py`: register endpoints with `hub.route`, mutate via `copy_data()` + `rebuild()`; never write `data/*.csv`.
 
 ## Topics
 - `history/`: what happened and why, one file per day; `history/SUMMARY.md` is one line per month. Search it, don't read it all (see RULES.md).

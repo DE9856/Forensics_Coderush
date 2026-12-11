@@ -1,0 +1,76 @@
+# Judge becomes the fraudster (owner: Aravindh, branch `feature/judge-mode`)
+
+**For Aravindh's Claude:** read [`README.md`](README.md) in this folder first: the run commands, `hub.py`, file ownership and git rules are there. Then build this.
+
+## Goal
+
+A judge invents a recycler on a form, and **the real six checks in `checks.py` score it live**: no hardcoding, no special cases. The point we're proving: *"you can't fool it; we didn't pre-script the answer"*. It must work when the judge types numbers we didn't anticipate.
+
+## Your files
+
+- `features/judge.py`: backend (stub exists)
+- `web/js/pages/judge.js`: the page at `#/judge` (stub exists, already in the sidebar under *Live verification*)
+- `web/css/judge.css`: your styles (already linked); prefix classes with `jm-`
+
+## Backend: `POST /api/recycler`
+
+Accept a compact description, generate realistic rows from it, append them to a copy of the dataset, and call `hub.rebuild()`.
+
+Suggested request body (you can change it; it's your contract with your own page):
+
+```json
+{
+  "name": "Shady Plastics", "state": "Karnataka", "city": "Bengaluru",
+  "sanctioned_load_kw": 150,
+  "monthly_claim_t": 900,                 // or "claims": {"2025-04": 300, ...} for all 12 months
+  "trucks_per_month": 12, "avg_truck_t": 20,
+  "truck_origin": "Mumbai", "truck_hours": 3,     // the travel time; distance comes from the coordinates
+  "sell_to": [{"to": "B05", "share": 1.0}],       // certificate transfers out; "R12" etc. for recyclers
+  "march_rush": 0.0,                      // share of transfers dated 15–31 Mar 2026
+  "notify_email": "judge@example.com"     // optional, passed to alerts
+}
+```
+
+What each check reads, so every field above actually moves the score:
+
+| Check (points) | Rows it reads | How to trigger it |
+|---|---|---|
+| Physics (60) | `recyclers.sanctioned_load_kw`, `certificates.tonnes_claimed` | claim more than `kW × 720 / 515` t/month (150 kW → 210 t/month) |
+| Mass balance (50) | `eway_bills.tonnes` in, `certificates` out | certified total > 0.95 × trucked-in total |
+| Logistics (40) | `eway_bills` origin lat/lon → recycler lat/lon, dispatch/arrival times | any trip faster than 80 km/h |
+| Benford (15) | `eway_bills.tonnes` | needs **≥ 50 bills**, with invented-looking weights (for example, all between 40 and 60) |
+| Circular (40) | `transfers` between recyclers | a cycle: new → R12 → new (you create both transfers) |
+| Deadline (10) | `transfers` out, by date | more than 20 % of outgoing tonnes dated 2026-03-15 to 2026-03-31 |
+
+Row formats (see `data/*.csv`; match the column names and dtypes exactly):
+- `recyclers`: `recycler_id, name, state, lat, lon, sanctioned_load_kw, registered_capacity_tpa`. Use the next free id (`R16`, `R17`, …). Lat/lon must fall inside India: the map draws it.
+- `certificates`: **one row per month for all 12 months** `2025-04` … `2026-03`. A recycler with no certificate rows produces NaN in the physics check.
+- `eway_bills`: `bill_id` (continue `EWB0xxxx`), origin city plus its `origin_lat`/`origin_lon`, and `dispatch_time`/`arrival_time` as **pandas Timestamps** (`load_data()` converts the CSV strings; your appended rows must match). Use the 9 existing origin cities with their coordinates (from `d["eway_bills"]`), so the map shows the routes.
+- `transfers`: `transfer_id` (`T0xxxx`), `from_id, to_id, tonnes, date` (Timestamp). Brands are `B01`–`B06`.
+- Validate input and return `(400, {"error": ...})` with a readable message.
+- Return the new recycler's entry from `hub.STATE["bundle"]["recyclers"]` (score, band, reasons with plain-English text, rank), so the page can show the verdict without a second request.
+- Also add `DELETE /api/recycler?id=R16` (remove a judge-made recycler; refuse R01–R15) and use the shared `POST /api/reset` to clear everything.
+- Pass `context={"notify_email": ..., "source": "judge"}` to `rebuild()`. Deepesh's alerts read it.
+
+## Frontend: `#/judge`
+
+- The form uses plain-language labels with units ("Electricity connection (kW)", "Certificates claimed per month (tonnes)", "Truck trip: from Mumbai, hours on the road"). Show live hints as the judge types, such as "a 150 kW plant can process at most 210 t/month".
+- Add **presets** so a judge doesn't start from a blank form: *Honest plant* (should score Low), *Greedy overclaimer* (physics + mass balance), *Teleporting trucks* (logistics), *Certificate ring* (circular with R12/R13). Check each preset lands where its name says.
+- The result panel shows the score, band and each red flag's reason, all from the response. Add a link to `#/report/R16` (the existing recycler report page) and to `#/ranking`, where the new recycler should now appear ranked among the 15.
+- Call `await loadData()` (from `core.js`) after a successful POST, so the other pages see the new recycler.
+- Visual style: match the existing pages (`page-head`, `h-page`, `lede`, `panel` classes; see `physics.js` for a similar interactive page).
+
+## Done when
+
+- [ ] Each preset produces the expected band; a hand-typed honest plant scores Low.
+- [ ] The new recycler appears correctly on Ranking, Report (`#/report/R16`), Map and Network, with no JS console errors. Fix any page that assumes exactly 15 recyclers (shared files: see the README rules).
+- [ ] `GET /api/audit?r=R16` returns its audit notice.
+- [ ] Bad input (negative kW, a missing field, an unknown city) shows a clear error and doesn't break the server.
+- [ ] Reset brings the app back to the original 15 recyclers.
+- [ ] Crossing 30 fires `recycler_flagged` with your context (check with a temporary `@on` print, or with Deepesh's alerts once merged).
+
+## Status
+
+_Aravindh's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
+
+- Not started.

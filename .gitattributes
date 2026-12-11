@@ -1,0 +1,3 @@
+# Several branches append to the same day's history log; keep every line from both sides on merge.
+.project-memory/history/*.md merge=union
+*.pptx binary

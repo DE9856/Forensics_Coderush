@@ -1,20 +1,26 @@
 """EPR-Forensics web app server (standard library only).
 
-Serves the frontend in web/ and a small JSON API built on the unchanged forensic logic
-in checks.py and meter.py.
+Serves the frontend in web/ and a small JSON API built on the forensic logic in checks.py and meter.py.
+The live dataset and rescoring live in hub.py; hackathon features add their endpoints from features/*.py.
 
     python server.py            # http://127.0.0.1:8600
     python server.py --port 9000
+    python server.py --host 0.0.0.0   # reachable from a phone on the same Wi-Fi
 """
 import argparse
+import importlib
 import json
 import mimetypes
 import os
+import pkgutil
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
-from checks import (BENFORD, CERT_PRICE_RANGE, CHECK_LABELS, KWH_PER_KG, MAX_YIELD, POINTS, SPEED_LIMIT_KMH,
-                    audit_notice, benford_stats, find_rings, load_data, max_tonnes_per_month, run_all, unsupported_tonnes)
+import features
+import hub
+from checks import audit_notice
 from meter import sign_reading, verify_reading
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -23,135 +29,7 @@ mimetypes.add_type("font/otf", ".otf")
 mimetypes.add_type("text/javascript", ".js")
 
 
-def short_reason(check, reason):
-    if check == "logistics":
-        return reason.split(". Worst")[0]
-    if check == "circular":
-        return reason.split(":")[0]
-    return reason.split(" (")[0]
-
-
-SPEED_BINS = [0, 20, 40, 60, 80, 160, 400, 1e9]   # km/h; the last three bins are impossible
-
-
-def evidence(b, out):
-    """Raw material for the per-check visuals: Benford digits, trip speeds, monthly outgoing certificates."""
-    n, obs, _, chi2, p = benford_stats(b.tonnes) if len(b) else (0, [0] * 9, None, 0.0, 1.0)
-    speeds = [int(((b.kmh >= lo) & (b.kmh < hi)).sum()) for lo, hi in zip(SPEED_BINS, SPEED_BINS[1:])]
-    o = out.copy()
-    o["m"] = o.date.dt.strftime("%Y-%m")
-    rush = (o.date >= "2026-03-15") & (o.date <= "2026-03-31")
-    months = [{"m": m, "t": float(g.tonnes.sum()), "rush": float(g[rush[g.index]].tonnes.sum())}
-              for m, g in o.groupby("m")]
-    return {"benford": {"n": int(n), "obs": [int(x) for x in obs], "exp": BENFORD, "chi2": float(chi2), "p": float(p)},
-            "speed_bins": SPEED_BINS[:-1], "speeds": speeds, "out_months": months}
-
-
-def build_bundle():
-    d = load_data()
-    ranking, bills, g = run_all(d)
-    rec = d["recyclers"].set_index("recycler_id")
-    certs = d["certificates"]
-    t = d["transfers"]
-    rings = find_rings(g)
-    ring_nodes = sorted({n for c in rings for n in c})
-    ring_edges = {(a, b) for c in rings for a, b in zip(c, c[1:] + c[:1])}
-    unsup = unsupported_tonnes(d, bills, ranking)
-    total_cert = float(certs.tonnes_claimed.sum())
-    unsup_total = float(sum(unsup.values()))
-
-    recyclers = []
-    for i, r in enumerate(ranking.itertuples(), 1):
-        rid = r.recycler_id
-        info = rec.loc[rid]
-        c = certs[certs.recycler_id == rid]
-        b = bills[bills.recycler_id == rid]
-        out = t[t.from_id == rid]
-        rush = out[(out.date >= "2026-03-15") & (out.date <= "2026-03-31")].tonnes.sum()
-        worst = b.loc[b.kmh.idxmax()] if len(b) else None
-        recyclers.append({
-            "id": rid, "rank": i, "name": r.name, "state": r.state,
-            "lat": float(info.lat), "lon": float(info.lon),
-            "load_kw": int(info.sanctioned_load_kw), "capacity_tpa": int(info.registered_capacity_tpa),
-            "limit_month": max_tonnes_per_month(info.sanctioned_load_kw),
-            "score": float(r.risk_score), "band": r.band, "n_flags": int(r.n_flags),
-            "sev": {k: float(getattr(r, "sev_" + k)) for k in POINTS},
-            "reasons": [{"check": k, "label": CHECK_LABELS[k], "text": txt, "short": short_reason(k, txt)}
-                        for k, txt in r.reasons],
-            "months": [{"m": m.month, "t": float(m.tonnes_claimed)} for m in c.itertuples()],
-            "t_out": float(c.tonnes_claimed.sum()), "t_in": float(b.tonnes.sum()), "n_bills": int(len(b)),
-            "n_impossible": int(b.impossible.sum()),
-            "worst_trip": None if worst is None else {
-                "city": worst.origin_city, "km": float(worst.km), "hours": float(worst.hours), "kmh": float(worst.kmh)},
-            "out_total": float(out.tonnes.sum()), "out_rush": float(rush),
-            "out_to_recyclers": float(out[out.to_id.str.startswith("R")].tonnes.sum()),
-            "unsupported_t": float(unsup.get(rid, 0.0)),
-            "evidence": evidence(b, out),
-        })
-
-    routes = []
-    bad = bills[bills.impossible]
-    for (rid, city), grp in bad.groupby(["recycler_id", "origin_city"]):
-        w = grp.loc[grp.kmh.idxmax()]
-        routes.append({"recycler": rid, "city": city, "olat": float(w.origin_lat), "olon": float(w.origin_lon),
-                       "lat": float(w.lat), "lon": float(w.lon), "n": int(len(grp)), "km": float(w.km),
-                       "hours": float(w.hours), "kmh": float(w.kmh), "bill": w.bill_id,
-                       "dispatch": w.dispatch_time.isoformat(timespec="minutes"),
-                       "arrival": w.arrival_time.isoformat(timespec="minutes")})
-    routes.sort(key=lambda x: -x["kmh"])
-    cities = (d["eway_bills"].groupby("origin_city")[["origin_lat", "origin_lon"]].first().reset_index()
-              .rename(columns={"origin_city": "name", "origin_lat": "lat", "origin_lon": "lon"}).to_dict("records"))
-
-    edges = [{"from": a, "to": b, "tonnes": float(e["tonnes"]),
-              "count": int(((t.from_id == a) & (t.to_id == b)).sum()), "ring": (a, b) in ring_edges}
-             for a, b, e in g.edges(data=True)]
-    ring_transfers = [{"id": x.transfer_id, "date": x.date.date().isoformat(), "from": x.from_id, "to": x.to_id,
-                       "tonnes": float(x.tonnes)}
-                      for x in t[[(a, b) in ring_edges for a, b in zip(t.from_id, t.to_id)]].sort_values("date").itertuples()]
-    dumps = t[t.from_id.isin(ring_nodes) & t.to_id.str.startswith("B") & (t.date >= "2026-03-25")]
-    dump_list = [{"id": x.transfer_id, "date": x.date.date().isoformat(), "from": x.from_id, "to": x.to_id,
-                  "tonnes": float(x.tonnes)} for x in dumps.sort_values("date").itertuples()]
-
-    band = ranking.set_index("recycler_id")["band"]
-    bt = t[t.to_id.str.startswith("B")]
-    brands = []
-    for b in d["brands"].itertuples():
-        x = bt[bt.to_id == b.brand_id]
-        src = x.groupby("from_id").tonnes.sum()
-        risky = float(sum(v for k, v in src.items() if band[k] in ("CRITICAL", "HIGH")))
-        q = d["qr_scans"][d["qr_scans"].brand_id == b.brand_id]
-        brands.append({"id": b.brand_id, "name": b.name, "total": float(x.tonnes.sum()), "risky": risky,
-                       "share": risky / float(x.tonnes.sum()) if len(x) else 0.0,
-                       "sources": [{"id": k, "tonnes": float(v)} for k, v in src.sort_values(ascending=False).items()],
-                       "qr_scanned": float(q.tonnes_scanned_back.sum()),
-                       "qr_months": [{"m": m.month, "t": float(m.tonnes_scanned_back)} for m in q.itertuples()]})
-
-    meter = {}
-    for rid, grp in d["meter_readings"].groupby("recycler_id"):
-        meter[rid] = {"claim_march": float(certs.query("recycler_id == @rid and month == '2026-03'").tonnes_claimed.iloc[0]),
-                      "readings": [{"id": m.reading_id, "date": m.date, "kwh": float(m.kwh), "signature": m.signature}
-                                   for m in grp.itertuples()]}
-
-    lo, hi = (unsup_total * p / 1e5 for p in CERT_PRICE_RANGE)
-    return {
-        "meta": {"period": "FY 2025–26", "period_long": "April 2025 – March 2026", "months": list(certs.month.unique()),
-                 "simulated": True, "kwh_per_kg": KWH_PER_KG, "max_yield": MAX_YIELD, "speed_limit_kmh": SPEED_LIMIT_KMH,
-                 "price_range": list(CERT_PRICE_RANGE)},
-        "checks": [{"key": k, "label": CHECK_LABELS[k], "points": v} for k, v in POINTS.items()],
-        "impact": {"recyclers": len(ranking), "flagged": int((ranking.risk_score >= 30).sum()),
-                   "critical": int((ranking.band == "CRITICAL").sum()), "total_certified": total_cert,
-                   "unsupported_t": unsup_total, "unsupported_share": unsup_total / total_cert,
-                   "value_lakh": [lo, hi], "n_bills": int(len(bills)), "n_impossible": int(bills.impossible.sum()),
-                   "n_transfers": int(len(t))},
-        "recyclers": recyclers, "routes": routes, "cities": cities,
-        "network": {"edges": edges, "rings": rings, "ring_transfers": ring_transfers, "dumps": dump_list},
-        "brands": brands, "meter": meter,
-    }
-
-
 class Handler(BaseHTTPRequestHandler):
-    bundle = None
-
     def log_message(self, fmt, *args):
         pass
 
@@ -169,14 +47,40 @@ class Handler(BaseHTTPRequestHandler):
     def json(self, obj, code=200):
         self.send(code, json.dumps(obj), "application/json")
 
+    def feature_route(self, method, u):
+        fn = hub.ROUTES.get((method, u.path))
+        if fn is None:
+            return False
+        try:
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            raw = self.rfile.read(n) if n else b""
+            body = json.loads(raw) if raw and "json" in (self.headers.get("Content-Type") or "json") else None
+            req = SimpleNamespace(method=method, path=u.path, query={k: v[0] for k, v in parse_qs(u.query).items()},
+                                  body=body, raw=raw, headers=self.headers, client=self.client_address[0])
+            out = fn(req)
+        except (ValueError, KeyError, TypeError) as e:
+            out = (400, {"error": f"{type(e).__name__}: {e}"})
+        except Exception as e:
+            traceback.print_exc()
+            out = (500, {"error": f"{type(e).__name__}: {e}"})
+        if isinstance(out, tuple) and len(out) == 3:
+            self.send(out[0], out[1], out[2])
+        elif isinstance(out, tuple):
+            self.json(out[1], out[0])
+        else:
+            self.json(out)
+        return True
+
     def do_GET(self):
         u = urlparse(self.path)
+        if self.feature_route("GET", u):
+            return
         if u.path == "/api/data":
-            return self.json(Handler.bundle)
+            return self.json(hub.STATE["bundle"])
         if u.path == "/api/audit":
             rid = parse_qs(u.query).get("r", [""])[0]
-            d = load_data()
-            ranking, _, _ = run_all(d)
+            with hub.LOCK:
+                d, ranking = hub.STATE["d"], hub.STATE["ranking"]
             if rid not in set(ranking.recycler_id):
                 return self.json({"error": f"unknown recycler {rid!r}"}, 404)
             return self.send(200, audit_notice(rid, d, ranking), "text/markdown; charset=utf-8")
@@ -187,8 +91,17 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             self.send(200, f.read(), ctype)
 
+    def do_DELETE(self):
+        if not self.feature_route("DELETE", urlparse(self.path)):
+            self.json({"error": "not found"}, 404)
+
     def do_POST(self):
         u = urlparse(self.path)
+        if self.feature_route("POST", u):
+            return
+        if u.path == "/api/reset":
+            hub.reset()
+            return self.json({"ok": True})
         if u.path != "/api/meter/verify":
             return self.json({"error": "not found"}, 404)
         try:
@@ -203,14 +116,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"error": str(e)}, 400)
 
 
+def load_features():
+    """Import every module in features/ so its @route and @on registrations run."""
+    names = []
+    for m in sorted(pkgutil.iter_modules(features.__path__), key=lambda m: m.name):
+        if not m.name.startswith("_"):
+            importlib.import_module(f"features.{m.name}")
+            names.append(m.name)
+    return names
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8600)
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
-    Handler.bundle = build_bundle()
+    feats = load_features()
+    hub.start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"EPR-Forensics running at http://{a.host}:{a.port}  (Ctrl+C to stop)")
+    print(f"features: {', '.join(feats) or 'none'}; routes: {', '.join(f'{m} {p}' for m, p in sorted(hub.ROUTES)) or 'none'}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

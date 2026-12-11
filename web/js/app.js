@@ -32,12 +32,15 @@ const PAGES = Object.fromEntries(NAV.flatMap((g) => g.items.map((it) => [it.id, 
 // pages reached from the top bar, not the sidebar
 PAGES.signin = { id: "signin", label: "Sign in", group: "Account" };
 PAGES.signup = { id: "signup", label: "Create account", group: "Account" };
+PAGES.inbox = { id: "inbox", label: "Your alerts", group: "Account" };
+PAGES.preflight = { id: "preflight", label: "Pre-flight check", group: "Live verification" };
 const loaders = {
   ranking: () => import("./pages/ranking.js"), report: () => import("./pages/report.js"),
   map: () => import("./pages/map.js"), network: () => import("./pages/network.js"),
   physics: () => import("./pages/physics.js"), meter: () => import("./pages/meter.js"),
   brand: () => import("./pages/brand.js"), judge: () => import("./pages/judge.js"),
   signin: () => import("./pages/signin.js"), signup: () => import("./pages/signup.js"),
+  inbox: () => import("./pages/inbox.js"), preflight: () => import("./pages/preflight.js"),
   alerts: () => import("./pages/alerts.js"), ledger: () => import("./pages/ledger.js"), qr: () => import("./pages/qr.js"), satellite: () => import("./pages/satellite.js"),
 };
 

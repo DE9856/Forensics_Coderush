@@ -220,7 +220,9 @@ def scan(req):
                "product": pack["product"], "material": pack["material"], "material_name": MATERIALS.get(pack["material"] or "", pack["material"]),
                "grams": pack["grams"], "kg": kg, "lat": lat, "lon": lon, "aggregator": aggregator,
                "month": month, "client": req.client}
-        bundle = rebuild(d, reason="qr", context={"source": "qr", "brand_id": brand, "serial": pack["serial"]})
+        bundle = rebuild(d, reason="qr", context={"source": "qr", "brand_id": brand, "serial": pack["serial"],
+                                                          "code": pack["code"], "material": pack["material"],
+                                                          "grams": pack["grams"], "kg": kg})
         SCANS.append(rec)
         if pack["serialised"]:
             SEEN[pack["serial"]] = rec

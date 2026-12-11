@@ -41,8 +41,8 @@ docker exec n8n n8n import:workflow --input=/tmp/wf.json
 **Telegram**
 1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token.
 2. In n8n, open the **Telegram** node, then Credential → Create new, and paste the token.
-3. Create a Telegram group (e.g. "EPR brand alerts") and add the bot. Send any message in the group.
-4. Open `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id` (group ids are negative, e.g. `-1001234567890`). If the result is empty, send another message in the group and reload.
+3. Create a Telegram group (e.g. "EPR brand alerts") and add the bot. In the group, send `/start@<bot_username>` (with privacy mode on, which is the default, bots only see commands in groups).
+4. Open `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id` (group ids are negative, e.g. `-1001234567890`). If the result is empty, send the `/start@<bot_username>` command again and reload.
 
 **Email (Gmail SMTP)**
 1. The Google account needs 2-Step Verification. Then go to https://myaccount.google.com/apppasswords and create an app password.

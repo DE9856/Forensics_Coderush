@@ -62,15 +62,23 @@ Row formats (see `data/*.csv`; match the column names and dtypes exactly):
 
 ## Done when
 
-- [ ] Each preset produces the expected band; a hand-typed honest plant scores Low.
-- [ ] The new recycler appears correctly on Ranking, Report (`#/report/R16`), Map and Network, with no JS console errors. Fix any page that assumes exactly 15 recyclers (shared files: see the README rules).
-- [ ] `GET /api/audit?r=R16` returns its audit notice.
-- [ ] Bad input (negative kW, a missing field, an unknown city) shows a clear error and doesn't break the server.
-- [ ] Reset brings the app back to the original 15 recyclers.
-- [ ] Crossing 30 fires `recycler_flagged` with your context (check with a temporary `@on` print, or with Deepesh's alerts once merged).
+- [x] Each preset produces the expected band; a hand-typed honest plant scores Low.
+- [x] The new recycler appears correctly on Ranking, Report (`#/report/R16`), Map and Network, with no JS console errors. Fix any page that assumes exactly 15 recyclers (shared files: see the README rules).
+- [x] `GET /api/audit?r=R16` returns its audit notice.
+- [x] Bad input (negative kW, a missing field, an unknown city) shows a clear error and doesn't break the server.
+- [x] Reset brings the app back to the original 15 recyclers.
+- [x] Crossing 30 fires `recycler_flagged` with your context (check with a temporary `@on` print, or with Deepesh's alerts once merged).
 
 ## Status
 
 _Aravindh's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
-- Not started.
+- **Backend done** (`features/judge.py`): `POST /api/recycler` and `DELETE /api/recycler?id=R16` work over HTTP. Inputs are validated with readable 400s. Rows match the CSV formats; RNG is seeded from the input, so the same form always scores the same.
+  - Tested in-process + curl: honest → LOW 0; overclaimer → CRITICAL 100 (physics + mass balance); teleporting trucks → HIGH 40 (logistics); ring with R12/R13 → HIGH 40 (circular); "Shady Plastics" with everything → CRITICAL 100 (all six). `GET /api/audit?r=R16` works; delete and `POST /api/reset` restore the original 15 with unchanged scores; `recycler_flagged` fires with `{"notify_email", "source": "judge", "recycler_id"}`.
+  - Ring return transfers keep R12/R13's own March-rush share, so the original 15 scores never move.
+- **Frontend done** (`web/js/pages/judge.js`, `web/css/judge.css`): plain-language form in 5 sections, live preview of all six checks (kW limit, trucked-in vs claimed, implied km/h, Benford, ring, March share), 5 presets (the 4 in the brief + "Shady Plastics" from the demo script), result panel with score/band/rank and each check's points + reason, links to `#/report/<id>`, ranking, map, network; list of invented recyclers with Remove. Calls `loadData()` after POST and DELETE.
+  - Tested in headless Edge through the real UI: every preset lands in its band (Low 0 / Critical 100 / High 40 / High 40 / Critical 100); a hand-typed honest plant scores Low; R16–R20 render on Ranking, Report, Map, Network, Brand, Physics, Meter with no new console errors; server errors show in the form.
+  - Pre-existing, not ours: the Network page logs 4 `<line> y1/y2 NaN` errors from `charts.js`/`network.js` even on the original 15 (on `master` too).
+- No shared files changed.
+- **PR open:** https://github.com/DE9856/Forensics_Coderush/pull/1 (`feature/judge-mode` → `master`). Waiting for a teammate to review and merge (team rule: not the author). Next: fix any review comments; after the merge, take part in the integrated demo (README, last section).
+- Updated: 2026-12-11, Claude

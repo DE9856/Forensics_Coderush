@@ -83,4 +83,4 @@ _Deepesh's Claude: keep this section current (what works, what's next, any block
 
 - 2026-12-11: done in code. `features/alerts.py` (event listener, background POST, dedupe, reset re-arms, `GET /api/alerts`, `POST /api/alerts/test`); `#/alerts` page; `n8n/epr-alerts.workflow.json` + `n8n/README.md`. Tested against a mock webhook: test alert, auto-alert on crossing 30 with the judge's email, no resend, reset, n8n down, URL unset. Workflow expressions checked against a real payload.
 - Config is env vars only: `N8N_WEBHOOK_URL`, `ALERT_REGULATOR_EMAIL`, `ALERT_TELEGRAM_CHAT_ID`, optional `EPR_PUBLIC_URL`.
-- Next: Deepesh sets up n8n (Docker or `npx n8n`), the Telegram bot and the Gmail app password per `n8n/README.md`, then a real end-to-end test. Then slide 12 + script: SMS → Telegram (on `master`).
+- n8n 2.29 running in Docker on Deepesh's laptop; workflow imported (CLI). Next: owner signup, Telegram bot + Gmail app-password credentials, Publish, real end-to-end test. Then slide 12 + script: SMS → Telegram (on `master`).

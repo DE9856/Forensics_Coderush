@@ -27,7 +27,12 @@ Open http://localhost:5678 and create the owner account (it stays local).
 
 ## 2. Import the workflow
 
-Go to **Workflows → Import from File** and pick `n8n/epr-alerts.workflow.json`.
+Go to **Workflows → Import from File** and pick `n8n/epr-alerts.workflow.json`. Or, from the command line (the container name is in `docker ps`):
+
+```powershell
+docker cp n8n/epr-alerts.workflow.json n8n:/tmp/wf.json
+docker exec n8n n8n import:workflow --input=/tmp/wf.json
+```
 
 ## 3. Credentials
 
@@ -42,9 +47,9 @@ Go to **Workflows → Import from File** and pick `n8n/epr-alerts.workflow.json`
 2. In n8n, open the **Send email** node, then Credential → Create new (SMTP): host `smtp.gmail.com`, port `465`, SSL on, user = the Gmail address, password = the app password.
 3. Gmail sends as that account, whatever the From field says.
 
-## 4. Activate and connect the app
+## 4. Publish and connect the app
 
-Toggle the workflow **Active**. The production URL is `http://localhost:5678/webhook/epr-alert`. (`/webhook-test/…` only works while the editor is listening for a test event.)
+Press **Publish** on the workflow (n8n 2.x; in 1.x it's the **Active** toggle). The production URL is `http://localhost:5678/webhook/epr-alert`. (`/webhook-test/…` only works while the editor is listening for a test event.) Tested with n8n 2.29.
 
 Start the app with the settings in the same PowerShell window:
 
@@ -63,6 +68,6 @@ Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a
 |---|---|
 | `N8N_WEBHOOK_URL not set` | The env var isn't set in the window that started `python server.py` |
 | `n8n unreachable` | n8n isn't running, or the port isn't 5678 |
-| `HTTP 404` | The workflow isn't **Active**, or the path isn't `epr-alert` |
+| `HTTP 404` | The workflow isn't published (**Active** in n8n 1.x), or the path isn't `epr-alert` |
 | Email `failed: Invalid login` | Wrong app password, or 2-Step Verification is off |
 | Telegram `failed: chat not found` | Wrong chat id, or nobody has messaged the bot / group yet |

@@ -81,4 +81,8 @@ Setup notes:
 
 _Deepesh's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
-- Not started.
+- 2026-12-11: done in code. `features/alerts.py` (event listener, background POST, dedupe, reset re-arms, `GET /api/alerts`, `POST /api/alerts/test`); `#/alerts` page; `n8n/epr-alerts.workflow.json` + `n8n/README.md`. Tested against a mock webhook: test alert, auto-alert on crossing 30 with the judge's email, no resend, reset, n8n down, URL unset. Workflow expressions checked against a real payload.
+- Config is env vars only: `N8N_WEBHOOK_URL`, `ALERT_REGULATOR_EMAIL`, `ALERT_TELEGRAM_CHAT_ID`, optional `EPR_PUBLIC_URL`.
+- 2026-12-11: **real end-to-end test passed**. n8n 2.29 in Docker (container `n8n`), workflow published, Telegram (group "EPR brand alerts") + Gmail SMTP credentials set; test alert for R07 → email + Telegram both `sent`.
+- Next: trigger from Judge mode once `feature/judge-mode` merges; slide 12 + script SMS → Telegram; open PR into `master`.
+- **Planned v2, start only after judge mode + QR are merged (user's call, 2026-12-11):** role sign-in. Pick role (Monitor / Recycling plant / Company), pick which plant or company, type email (no password). On a crossing: the Monitor gets the audit notice, the plant gets a flagged-for-audit notice, and the company buying from it gets a certificate-risk warning. The plant is the judge's invented one; the company is whoever it sells to. Per-person Telegram too: each user messages the bot, we store their chat id. Emails go to any valid address via the Gmail SMTP credential. Then slide 12 + script: SMS → Telegram (on `master`).

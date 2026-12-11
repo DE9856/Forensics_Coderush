@@ -73,4 +73,7 @@ Row formats (see `data/*.csv`; match the column names and dtypes exactly):
 
 _Aravindh's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
-- Not started.
+- **Backend done** (`features/judge.py`): `POST /api/recycler` and `DELETE /api/recycler?id=R16` work over HTTP. Inputs are validated with readable 400s. Rows match the CSV formats; RNG is seeded from the input, so the same form always scores the same.
+  - Tested in-process + curl: honest → LOW 0; overclaimer → CRITICAL 100 (physics + mass balance); teleporting trucks → HIGH 40 (logistics); ring with R12/R13 → HIGH 40 (circular); "Shady Plastics" with everything → CRITICAL 100 (all six). `GET /api/audit?r=R16` works; delete and `POST /api/reset` restore the original 15 with unchanged scores; `recycler_flagged` fires with `{"notify_email", "source": "judge", "recycler_id"}`.
+  - Ring return transfers keep R12/R13's own March-rush share, so the original 15 scores never move.
+- Next: the `#/judge` page, then a check of Ranking/Report/Map/Network with R16 present.

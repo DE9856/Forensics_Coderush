@@ -2,7 +2,8 @@
 
     python n8n/build_workflow.py
 
-Webhook -> Audit notice to HTML -> Send email -> Telegram messages (Code: one item per chat) -> Telegram -> Respond to app.
+Webhook -> Audit notice to HTML -> Send email -> Telegram messages (Code: one item per linked person) -> Telegram
+(retries 3x) -> Respond to app.
 Node ids are uuid5 of the node name, so rebuilding gives the same file. No credentials or secrets go in it.
 """
 import json
@@ -48,6 +49,7 @@ def main():
     tg = nodes["Telegram"]
     tg["parameters"]["chatId"] = "={{ $json.chat_id }}"
     tg["parameters"]["text"] = "={{ $json.text }}"
+    tg.update(retryOnFail=True, maxTries=3, waitBetweenTries=1000)    # a dropped connection to Telegram gets 2 more tries
     nodes["Respond to app"]["parameters"]["responseBody"] = RESPOND
 
     order = ["Webhook", "Audit notice to HTML", "Send email", "Telegram messages", "Telegram", "Respond to app"]

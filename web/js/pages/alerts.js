@@ -29,7 +29,7 @@ export function render(view, ctx) {
     empty);
 
   const people = h("tbody");
-  const peopleNote = h("div.al-empty.muted", "Nobody has signed up yet, so alerts go only to the regulator's inbox and the Telegram group. ",
+  const peopleNote = h("div.al-empty.muted", "Nobody has signed up yet, so alerts reach nobody (apart from a regulator inbox, if one is set in .env). ",
     h("a", { href: "#/signup" }, "Create an account"), " as a monitor, a plant or a company.");
   const who = h("section.panel.al-who",
     h("div.panel-head", h("h2.h-sec", "Who gets alerts"), h("a.btn.ghost", { href: session.user ? "#/signin" : "#/signup" },

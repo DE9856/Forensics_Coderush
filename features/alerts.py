@@ -1,14 +1,13 @@
 """Email + Telegram alerts through n8n (owner: Deepesh). See handoff/alerts-n8n.md.
 
 Listens for hub's "recycler_flagged" event and POSTs the audit notice to an n8n webhook,
-which emails the regulator and messages the brands holding that recycler's certificates on Telegram.
-Signed-up accounts (features/accounts.py) are added by role: every monitor, the flagged plant's owner,
-and the companies whose brands bought its certificates. Each gets the email, and a Telegram DM once linked.
+which emails and messages the people it concerns. Signed-up accounts (features/accounts.py) are picked by role:
+every monitor, the flagged plant's owner, and the companies whose brands bought its certificates. Each gets the
+email, and a private Telegram message once they've pressed Connect Telegram (features/telegram_link.py).
 
 Configuration (environment variables, read when an alert is sent; never commit their values):
     N8N_WEBHOOK_URL          e.g. http://localhost:5678/webhook/epr-alert   (required to send)
-    ALERT_REGULATOR_EMAIL    inbox that receives every audit notice
-    ALERT_TELEGRAM_CHAT_ID   Telegram chat (group or user) that receives the brand warnings
+    ALERT_REGULATOR_EMAIL    optional fixed inbox that gets every audit notice (a Monitor account does the same)
     EPR_PUBLIC_URL           base URL put in the report link (default http://127.0.0.1:8600)
 """
 import json
@@ -51,9 +50,8 @@ def build_payload(rid, previous, source, context):
     regulator = os.environ.get("ALERT_REGULATOR_EMAIL") or None
     emails = [context.get("notify_email")] + [p["email"] for p in people]
     emails = [e for i, e in enumerate(emails) if e and e != regulator and e not in emails[:i]]
-    group_chat = os.environ.get("ALERT_TELEGRAM_CHAT_ID") or None
-    # who n8n messages on Telegram: the group first, then each linked person (a chat once, even if listed twice)
-    targets = ([{"chat_id": str(group_chat), "name": "Brand alerts group", "role": "group", "why": "group"}] if group_chat else [])
+    # who n8n messages on Telegram: each linked person (a chat once, even if listed twice)
+    targets = []
     for p in people:
         if p["telegram_chat_id"] and all(t["chat_id"] != str(p["telegram_chat_id"]) for t in targets):
             targets.append({"chat_id": str(p["telegram_chat_id"]), "name": p["name"], "role": p["role"], "why": p["why"],
@@ -69,7 +67,6 @@ def build_payload(rid, previous, source, context):
                    for b, v in held.sort_values(ascending=False).items()],
         "notify_email": ",".join(emails) or None,       # everyone but the regulator, comma-separated
         "regulator_email": regulator,
-        "telegram_chat_id": group_chat,
         "telegram_chat_ids": [t["chat_id"] for t in targets],
         "telegram_targets": targets,
         "recipients": [{"name": p["name"], "email": p["email"], "role": p["role"], "why": p["why"],

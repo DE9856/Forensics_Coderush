@@ -7,7 +7,7 @@ Webhook (POST /webhook/epr-alert) → Audit notice to HTML → Send email → Te
 ```
 
 - **Email** goes to `notify_email`: a comma list of the judge's email and every account the flag concerns (monitors, the plant's owner, the companies that bought from it), plus `regulator_email` if one is set in `.env`. Subject and summary, then the full audit notice and a report link.
-- **Telegram messages** (a Code node, source in `telegram-messages.js`) makes one message per entry in `telegram_targets`, the people who pressed **Connect Telegram**: a monitor, a plant owner and a company each get a message written for their role. **Telegram** sends each one privately, retrying twice if the connection drops. There is no group chat.
+- **Telegram messages** (a Code node, source in `telegram-messages.js`) makes one message per entry in `telegram_targets`, the people who pressed **Connect Telegram**. The app writes each text (`features/messages.py`, one wording per role) and n8n sends it as is; the node's own wording is only a fallback for old payloads. **Telegram** sends each one privately, retrying twice if the connection drops. There is no group chat.
 - If email or Telegram fails, the workflow carries on. It answers `{"email": "sent" | "failed: …", "telegram": "sent to N chats" | "failed: …" | null, "chats": […]}`, and the app's **Alerts** page shows that.
 - After editing `telegram-messages.js`, run `python n8n/build_workflow.py` to copy it into the JSON, then re-import (step 2).
 
@@ -84,3 +84,13 @@ Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a
 | Telegram shows `–` | Nobody the alert concerns has connected Telegram |
 | Connect Telegram says linking is off | `TELEGRAM_BOT_TOKEN` isn't in `.env`; restart `python server.py` after editing it |
 | Pressed Start, page keeps waiting | The link expired (15 min) or was already used: press Connect Telegram again. `GET /api/telegram` shows the last error (e.g. a webhook is set on the bot: `deleteWebhook`) |
+
+## Before a demo: pre-flight check
+
+Open **Alerts → Pre-flight check** (`#/preflight`). It checks `.env`, that n8n answers, that the workflow is published and current (a dry run that sends nothing), the Telegram bot, that Gmail is reachable, the accounts, and whether phones can reach the laptop, each with the fix when something's wrong. Below it:
+- **Create demo accounts** from one inbox you can read: `you+monitor@`, `you+plant@` (plant invented in Judge mode), `you+company@` (Spicenest Foods, B05), password `password`.
+- **Send test** to one account proves the Gmail login and that person's Telegram.
+- **Use my Telegram for all demo accounts**: after linking one, one phone gets all three role messages.
+- **Sign in as** switches between demo roles in one click.
+
+Every alert also lands in the person's **inbox** (top-bar bell, `#/inbox`), word for word, with whether email and Telegram got through. If the venue internet dies, sign in as the plant or company and show it there.

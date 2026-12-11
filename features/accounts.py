@@ -87,7 +87,7 @@ def public(a):
     """An account as the browser may see it: never the password hash."""
     return {"id": a["id"], "name": a["name"], "email": a["email"], "role": a["role"], "role_label": ROLES[a["role"]],
             "entity": a.get("entity"), "entity_name": _entity_name(a["role"], a.get("entity")),
-            "telegram": bool(a.get("telegram_chat_id")), "created": a["created"]}
+            "telegram": bool(a.get("telegram_chat_id")), "demo": bool(a.get("demo")), "created": a["created"]}
 
 
 def user_for(req):
@@ -148,8 +148,7 @@ def recipients(rid, brand_ids, context=None):
             why = None
             if a["role"] == "monitor":
                 why = "monitor"
-            elif a["role"] == "plant" and (a.get("entity") == rid or
-                                           (a.get("entity") == PENDING and judge_email == a["email"])):
+            elif a["role"] == "plant" and (a.get("entity") == rid or judge_email == a["email"]):
                 why = "own plant"
             elif a["role"] == "company" and a.get("entity") in brand_ids:
                 why = "bought its certificates"
@@ -161,7 +160,7 @@ def recipients(rid, brand_ids, context=None):
 # ------------------------------------------------------------------ events
 @on("rebuilt")
 def _rebuilt(reason, context):
-    """Link a waiting plant account to the recycler its owner just invented; unlink plants that no longer exist."""
+    """Link a plant account to the recycler its owner just invented (the newest one wins); unlink plants that no longer exist."""
     changed = False
     with hub.LOCK:
         live = {r["id"] for r in hub.STATE["bundle"]["recyclers"]}
@@ -169,7 +168,7 @@ def _rebuilt(reason, context):
         for a in _db()["accounts"]:
             if a["role"] != "plant":
                 continue
-            if (reason == "judge" and a.get("entity") == PENDING and context.get("recycler_id")
+            if (reason == "judge" and context.get("recycler_id") and a.get("entity") != context["recycler_id"]
                     and (context.get("notify_email") or "").strip().lower() == a["email"]):
                 a["entity"] = context["recycler_id"]
                 changed = True
@@ -181,44 +180,63 @@ def _rebuilt(reason, context):
 
 
 # ------------------------------------------------------------------ routes
-@route("POST", "/api/auth/signup")
-def signup(req):
-    body = req.body or {}
-    try:
-        name = _text(body, "name", "Name", 80)
-        email = _email(body)
-        password = body.get("password")
-        if not isinstance(password, str) or len(password) < 4:
-            raise BadInput("Password must be at least 4 characters.")
-        role = body.get("role")
-        if role not in ROLES:
-            raise BadInput("Pick a role: Monitor, Recycling plant or Company.")
-        entity = (body.get("entity") or "").strip().upper() or None
-        with hub.LOCK:
-            b = hub.STATE["bundle"]
-            recyclers = {r["id"] for r in b["recyclers"]}
-            brands = {x["id"] for x in b["brands"]}
-        if role == "monitor":
-            entity = None
-        elif role == "plant":
-            if entity == PENDING.upper():
-                entity = PENDING
-            elif entity not in recyclers:
-                raise BadInput("Pick your recycling plant, or 'I'll create it in Judge mode'.")
-        elif entity not in brands:
-            raise BadInput("Pick the company (brand) you work for.")
-    except BadInput as e:
-        return 400, {"error": str(e)}
+def create_account(body, demo=False):
+    """Validate and store a new account from {name, email, password, role, entity}. Returns the account dict.
+    Raises BadInput (400) or LookupError (409, email taken)."""
+    name = _text(body, "name", "Name", 80)
+    email = _email(body)
+    password = body.get("password")
+    if not isinstance(password, str) or len(password) < 4:
+        raise BadInput("Password must be at least 4 characters.")
+    role = body.get("role")
+    if role not in ROLES:
+        raise BadInput("Pick a role: Monitor, Recycling plant or Company.")
+    entity = (body.get("entity") or "").strip().upper() or None
+    with hub.LOCK:
+        b = hub.STATE["bundle"]
+        recyclers = {r["id"] for r in b["recyclers"]}
+        brands = {x["id"] for x in b["brands"]}
+    if role == "monitor":
+        entity = None
+    elif role == "plant":
+        if entity == PENDING.upper():
+            entity = PENDING
+        elif entity not in recyclers:
+            raise BadInput("Pick your recycling plant, or 'I'll create it in Judge mode'.")
+    elif entity not in brands:
+        raise BadInput("Pick the company (brand) you work for.")
     with _LOCK:
         db = _db()
         if any(a["email"] == email for a in db["accounts"]):
-            return 409, {"error": f"{email} already has an account. Sign in instead."}
+            raise LookupError(f"{email} already has an account. Sign in instead.")
         salt = secrets.token_hex(16)
         a = {"id": secrets.token_hex(6), "name": name, "email": email, "role": role, "entity": entity,
-             "salt": salt, "pw": _hash(password, salt), "telegram_chat_id": None,
+             "salt": salt, "pw": _hash(password, salt), "telegram_chat_id": None, "demo": bool(demo),
              "created": datetime.now(IST).isoformat(timespec="seconds")}
         db["accounts"].append(a)
-        return _open_session(a)
+        _save()
+        return a
+
+
+def get(account_id):
+    with _LOCK:
+        return next((a for a in _db()["accounts"] if a["id"] == account_id), None)
+
+
+def all_accounts():
+    with _LOCK:
+        return list(_db()["accounts"])
+
+
+@route("POST", "/api/auth/signup")
+def signup(req):
+    try:
+        a = create_account(req.body or {})
+    except BadInput as e:
+        return 400, {"error": str(e)}
+    except LookupError as e:
+        return 409, {"error": str(e)}
+    return _open_session(a)
 
 
 @route("POST", "/api/auth/signin")

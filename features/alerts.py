@@ -19,13 +19,14 @@ from datetime import datetime, timedelta, timezone
 
 import hub
 from checks import audit_notice
-from features import accounts
+from features import accounts, messages
 from hub import on, route
 
 IST = timezone(timedelta(hours=5, minutes=30))
 _LOCK = threading.Lock()
 LOG = []          # newest last; each entry is a dict, updated in place when n8n answers
-SENT = set()      # recycler ids already alerted this session (re-armed by reset)
+SENT = set()      # recycler ids already alerted this session (re-armed by reset); test alerts don't count
+INBOX = []        # one message per person per alert, newest last: what they were sent and whether it arrived
 
 
 def _now():
@@ -44,19 +45,27 @@ def build_payload(rid, previous, source, context):
         t = d["transfers"]
         held = t[(t.from_id == rid) & t.to_id.str.startswith("B")].groupby("to_id").tonnes.sum()
         names = d["brands"].set_index("brand_id")["name"]
-    base = os.environ.get("EPR_PUBLIC_URL", "http://127.0.0.1:8600").rstrip("/")
+    base = (os.environ.get("EPR_PUBLIC_URL") or "http://127.0.0.1:8600").rstrip("/")
     brand_ids = [str(b) for b in held.index]
-    people = accounts.recipients(rid, brand_ids, context)
-    regulator = os.environ.get("ALERT_REGULATOR_EMAIL") or None
-    emails = [context.get("notify_email")] + [p["email"] for p in people]
+    only = context.get("only_account")
+    if only:                                   # a test alert for one account (pre-flight check)
+        a = accounts.get(only)
+        people = [{**accounts.public(a), "why": "test", "telegram_chat_id": a.get("telegram_chat_id")}] if a else []
+        regulator, notify = None, None
+    else:
+        people = accounts.recipients(rid, brand_ids, context)
+        regulator, notify = os.environ.get("ALERT_REGULATOR_EMAIL") or None, context.get("notify_email")
+    emails = [notify] + [p["email"] for p in people]
     emails = [e for i, e in enumerate(emails) if e and e != regulator and e not in emails[:i]]
-    # who n8n messages on Telegram: each linked person (a chat once, even if listed twice)
+    # who n8n messages on Telegram: each linked person; one chat gets one message per role
+    # (a demo phone linked to all three demo accounts gets all three wordings)
     targets = []
     for p in people:
-        if p["telegram_chat_id"] and all(t["chat_id"] != str(p["telegram_chat_id"]) for t in targets):
-            targets.append({"chat_id": str(p["telegram_chat_id"]), "name": p["name"], "role": p["role"], "why": p["why"],
-                            "entity": p.get("entity")})
-    return {
+        chat = str(p["telegram_chat_id"]) if p["telegram_chat_id"] else None
+        if chat and all((t["chat_id"], t["role"]) != (chat, p["role"]) for t in targets):
+            targets.append({"chat_id": chat, "account_id": p["id"], "name": p["name"], "role": p["role"],
+                            "why": p["why"], "entity": p.get("entity")})
+    payload = {
         "event": "recycler_flagged",
         "sent_at": _now(),
         "recycler": {"id": rid, "name": r["name"], "state": r["state"], "score": r["score"], "band": r["band"],
@@ -73,10 +82,41 @@ def build_payload(rid, previous, source, context):
                         "telegram": bool(p["telegram_chat_id"])} for p in people],
         "source": context.get("source") or source,
         "report_url": f"{base}/#/report/{rid}",
+        "_people": people,                     # internal: removed before sending
     }
+    payload["email_subject"] = messages.email_subject(payload)
+    for t in targets:
+        t["text"] = messages.telegram_text(t["role"], payload, t.get("entity"))
+    return payload
+
+
+def _deliveries(entry, out):
+    """Copy n8n's answer onto each person's inbox message: email status, and whether their Telegram chat got it."""
+    chats = out.get("chats") or [] if isinstance(out, dict) else []
+    by_target = {}
+    for t, c in zip(entry.get("_targets", []), chats):
+        by_target.setdefault(t["account_id"], []).append(bool(c.get("ok")))
+    with _LOCK:
+        for m in INBOX:
+            if m["alert_id"] != entry["id"]:
+                continue
+            if entry["status"] == "sent":
+                m["email"] = "failed" if str(entry.get("email") or "").startswith("failed") else "sent"
+                oks = by_target.get(m["account_id"])
+                m["telegram"] = "not linked" if not m["telegram_linked"] else ("sent" if oks and all(oks) else "failed")
+            else:
+                m["email"] = m["telegram"] = "not sent"
+                m["note"] = entry.get("error")
 
 
 def _post(entry, payload):
+    try:
+        _post_n8n(entry, payload)
+    finally:
+        _deliveries(entry, entry.get("response") or {})
+
+
+def _post_n8n(entry, payload):
     url = os.environ.get("N8N_WEBHOOK_URL")
     if not url:
         entry.update(status="not sent", error="N8N_WEBHOOK_URL not set")
@@ -102,15 +142,28 @@ def _post(entry, payload):
 def send(rid, previous=0.0, source="manual", context=None):
     """Queue an alert for recycler rid; the POST to n8n runs in a background thread. Returns the log entry."""
     payload = build_payload(rid, previous, source, context or {})
+    people = payload.pop("_people")
     r = payload["recycler"]
     entry = {"id": len(LOG) + 1, "at": payload["sent_at"], "recycler_id": rid, "name": r["name"],
              "score": r["score"], "band": r["band"], "previous": previous, "source": payload["source"],
              "brands": [b["id"] for b in payload["brands"]], "notify_email": bool(payload["notify_email"]),
              "to": [{"name": p["name"], "role": p["role"], "why": p["why"]} for p in payload["recipients"]],
-             "status": "sending", "email": None, "telegram": None, "error": None}
+             "status": "sending", "email": None, "telegram": None, "error": None,
+             "_targets": payload["telegram_targets"]}
     with _LOCK:
         LOG.append(entry)
-        SENT.add(rid)
+        if payload["source"] != "test":
+            SENT.add(rid)
+        for p in people:                       # the in-app copy: works even when n8n or the internet is down
+            role_text = next((t["text"] for t in payload["telegram_targets"] if t["account_id"] == p["id"]), None)
+            INBOX.append({"id": len(INBOX) + 1, "alert_id": entry["id"], "account_id": p["id"], "at": payload["sent_at"],
+                          "recycler_id": rid, "recycler": r["name"], "band": r["band"], "score": r["score"],
+                          "role": p["role"], "why": p["why"], "test": payload["source"] == "test",
+                          "subject": payload["email_subject"],
+                          "text": role_text or messages.telegram_text(p["role"], payload, p.get("entity")),
+                          "notice_md": payload["audit_notice_md"], "report_url": payload["report_url"],
+                          "telegram_linked": bool(p["telegram_chat_id"]), "email": "sending", "telegram": "sending",
+                          "note": None, "read": False})
     threading.Thread(target=_post, args=(entry, payload), daemon=True).start()
     return entry
 
@@ -128,18 +181,49 @@ def _rebuilt(reason, context):
         with _LOCK:
             LOG.clear()
             SENT.clear()
+            INBOX.clear()
 
 
 @route("GET", "/api/alerts")
 def list_alerts(req):
     with _LOCK:
-        items = [dict(e) for e in reversed(LOG)]
+        items = [{k: v for k, v in e.items() if not k.startswith("_")} for e in reversed(LOG)]
     return {"configured": configured(), "items": items}
 
 
 @route("POST", "/api/alerts/test")
 def test_alert(req):
-    rid = (req.body or {}).get("recycler_id", "R07")
+    body = req.body or {}
+    rid = body.get("recycler_id", "R07")
     if rid not in {r["id"] for r in hub.STATE["bundle"]["recyclers"]}:
         return 404, {"error": f"unknown recycler {rid!r}"}
-    return send(rid, previous=None, source="test", context={"source": "test"})
+    ctx = {"source": "test"}
+    if body.get("account_id"):
+        if not accounts.get(body["account_id"]):
+            return 404, {"error": "unknown account"}
+        ctx["only_account"] = body["account_id"]
+    e = send(rid, previous=None, source="test", context=ctx)
+    return {k: v for k, v in e.items() if not k.startswith("_")}
+
+
+@route("GET", "/api/inbox")
+def inbox(req):
+    """The signed-in person's alerts: exactly what they were sent, and whether email and Telegram got through."""
+    a = accounts.user_for(req)
+    if not a:
+        return 401, {"error": "Sign in to see your inbox."}
+    with _LOCK:
+        items = [dict(m) for m in reversed(INBOX) if m["account_id"] == a["id"]]
+    return {"items": items, "unread": sum(not m["read"] for m in items)}
+
+
+@route("POST", "/api/inbox/read")
+def inbox_read(req):
+    a = accounts.user_for(req)
+    if not a:
+        return 401, {"error": "Sign in first."}
+    with _LOCK:
+        for m in INBOX:
+            if m["account_id"] == a["id"]:
+                m["read"] = True
+    return {"ok": True}

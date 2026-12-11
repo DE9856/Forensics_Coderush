@@ -1,0 +1,89 @@
+/* Pre-flight check (pf-) and inbox (ib-), owner: Deepesh. */
+
+/* ---------------------------------------------------------------- pre-flight */
+.pf-checks { margin-bottom: 24px; }
+.pf-list { list-style: none; margin: 0; padding: 0; }
+.pf-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 14px; align-items: start;
+  padding: 14px 20px; border-top: 1px solid var(--line); }
+.pf-row b { font-size: 14px; font-weight: 600; }
+.pf-detail { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.pf-fix { display: flex; gap: 6px; align-items: baseline; margin: 6px 0 0; font-size: 13px; color: var(--ink); font-weight: 500; }
+.pf-fix svg { flex: none; transform: translateY(1px); }
+.pf-dot { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; color: #fff; background: var(--line-2); }
+.pf-word { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-top: 4px; }
+.pf-row.ok .pf-dot { background: var(--forest); }
+.pf-row.warn .pf-dot { background: var(--high); }
+.pf-row.bad .pf-dot { background: var(--critical); }
+.pf-row.bad .pf-word { color: var(--critical-ink); }
+.pf-row.warn .pf-word { color: var(--high-ink); }
+.pf-row.off { opacity: 0.7; }
+.pf-row.wait .pf-dot { animation: pf-pulse 1s ease-in-out infinite alternate; }
+.pf-row.wait .pf-detail { color: var(--muted); }
+@keyframes pf-pulse { to { opacity: 0.35; } }
+.pf-tot { font: 500 12px/1 var(--f-mono); letter-spacing: 0.04em; padding: 6px 10px; }
+.pf-tot.ok { background: var(--forest); color: var(--ivory); }
+.pf-tot.warn { background: var(--high-soft); color: var(--high-ink); }
+.pf-tot.bad { background: var(--critical-soft); color: var(--critical-ink); }
+.pf-wait { font-size: 12px; color: var(--muted); }
+
+.pf-pad { padding: 4px 20px 18px; display: flex; flex-direction: column; gap: 14px; }
+.pf-seed { display: grid; grid-template-columns: minmax(0, 420px) auto; gap: 8px 12px; align-items: start; }
+.pf-seed .field { grid-row: span 2; }
+.pf-seed .btn { margin-top: 22px; justify-self: start; }
+.pf-msg { grid-column: 2; margin: 0; font-size: 13px; }
+.pf-msg.ok { color: var(--forest); }
+.pf-msg.bad { color: var(--critical-ink); }
+.pf-tip { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px;
+  background: var(--sunk); border-left: 3px solid var(--forest); }
+.pf-tip p { margin: 0; font-size: 13.5px; }
+.pf-demo-tag { margin-left: 8px; font: 600 9.5px/1 var(--f-mono); letter-spacing: 0.08em; padding: 2px 5px; color: var(--sim); background: var(--sim-soft); }
+.pf-test { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-res { font-size: 12.5px; display: inline-flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.pf-m { display: inline-flex; align-items: center; gap: 4px; }
+.pf-tbl td.r { text-align: right; }
+
+@media (prefers-reduced-motion: reduce) { .pf-row.wait .pf-dot { animation: none; } }
+@media (max-width: 720px) { .pf-seed { grid-template-columns: 1fr; } .pf-seed .btn { margin-top: 0; } .pf-msg { grid-column: 1; }
+  .pf-tip { flex-direction: column; align-items: flex-start; } }
+
+/* ---------------------------------------------------------------- inbox */
+.ib-who { margin: -12px 0 18px; font-size: 12px; color: var(--muted); }
+.ib-who a { color: var(--accent); }
+.ib-list { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.ib-msg { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.ib-msg.test { border-style: dashed; }
+.ib-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ib-top a { color: inherit; text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .ib-top a:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+.ib-time { font-size: 12px; color: var(--muted); }
+.ib-test { margin-left: 8px; font: 600 9.5px/1 var(--f-mono); letter-spacing: 0.08em; padding: 2px 5px; color: var(--sim); background: var(--sim-soft); }
+.ib-why { margin: 0; font: 500 10.5px/1.3 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+/* the message as a chat bubble: what landed on their phone */
+.ib-bubble { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; padding: 12px 14px;
+  background: var(--sunk); border-left: 3px solid var(--accent); max-height: 260px; overflow: auto; }
+.ib-chs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ib-ch { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 8px; border: 1px solid var(--line-2); }
+.ib-ch b { font-weight: 600; }
+.ib-ch.ok { color: var(--forest); border-color: currentColor; }
+.ib-ch.bad { color: var(--critical-ink); border-color: var(--critical); background: var(--critical-soft); }
+.ib-ch.off, .ib-ch.wait { color: var(--muted); }
+.ib-note { font-size: 12px; color: var(--muted); }
+.ib-subj { display: flex; align-items: center; gap: 8px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--line); background: none;
+  font: inherit; font-size: 13px; color: var(--ink); text-align: left; cursor: pointer; }
+.ib-subj svg { flex: none; transition: transform var(--t-ui) var(--ease-out); }
+.ib-subj[aria-expanded="true"] svg { transform: rotate(90deg); }
+.ib-mail { font-size: 13.5px; line-height: 1.5; padding: 4px 0 0 22px; }
+.ib-mail h2 { font-size: 17px; margin: 8px 0; }
+.ib-mail h3 { font-size: 14px; margin: 14px 0 6px; }
+.ib-mail p { margin: 6px 0; }
+.ib-empty[hidden] { display: none; }
+.ib-empty { max-width: 760px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ib-empty p { margin: 0; }
+.ib-empty a { color: var(--accent); }
+
+/* top-bar inbox button (chip lives in auth.css) */
+.au-inbox { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; color: var(--ink-2); }
+@media (hover: hover) and (pointer: fine) { .au-inbox:hover { background: var(--hover); } }
+.au-badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; display: grid; place-items: center;
+  font: 600 10px/1 var(--f-mono); color: #fff; background: var(--critical); }
+.au-badge[hidden] { display: none; }

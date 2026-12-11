@@ -1,7 +1,8 @@
 // Code node "Telegram messages" in epr-alerts.workflow.json (kept here so it can be read and tested).
 // One item per Telegram chat in the payload's telegram_targets (people who pressed Connect Telegram),
 // each with a message written for that reader: a monitor, a plant owner and a company get their own wording.
-// Copy changes into the workflow with: python n8n/build_workflow.py
+// The app now writes each text itself (features/messages.py) and sends it as target.text; the wording below is
+// only a fallback for older payloads without it. Copy changes into the workflow with: python n8n/build_workflow.py
 const b = $('Webhook').first().json.body;
 const r = b.recycler;
 const score = Math.round(r.score);
@@ -31,4 +32,4 @@ function text(target) {
 
 const targets = b.telegram_targets || [];
 if (!targets.length) return [{ json: { chat_id: '', text: '', none: true } }];
-return targets.map((x) => ({ json: { chat_id: String(x.chat_id), name: x.name, role: x.role, text: text(x) } }));
+return targets.map((x) => ({ json: { chat_id: String(x.chat_id), name: x.name, role: x.role, text: x.text || text(x) } }));

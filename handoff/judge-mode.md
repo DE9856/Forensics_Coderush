@@ -80,3 +80,5 @@ _Aravindh's Claude: keep this section current (what works, what's next, any bloc
   - Tested in headless Edge through the real UI: every preset lands in its band (Low 0 / Critical 100 / High 40 / High 40 / Critical 100); a hand-typed honest plant scores Low; R16–R20 render on Ranking, Report, Map, Network, Brand, Physics, Meter with no new console errors; server errors show in the form.
   - Pre-existing, not ours: the Network page logs 4 `<line> y1/y2 NaN` errors from `charts.js`/`network.js` even on the original 15 (on `master` too).
 - No shared files changed.
+- **Next: open the PR** `feature/judge-mode` → `master` (title: "Judge mode: invent a recycler, scored live by the six checks"). GitHub CLI isn't installed on Aravindh's laptop yet: `winget install --id GitHub.cli -e`, restart the terminal, `gh auth login`, then `gh pr create --base master`. Or open it on GitHub: https://github.com/DE9856/Forensics_Coderush/compare/master...feature/judge-mode?expand=1
+- Updated: 2026-12-11, Claude

@@ -31,3 +31,4 @@
 /* who gets alerts (role accounts) */
 .al-who { margin-top: 24px; }
 .al-who tr.al-me td:first-child { box-shadow: inset 3px 0 0 var(--forest); }
+@media (max-width: 560px) { .al-select { max-width: 112px; } .page-actions a[href="#/preflight"] { display: none; } }

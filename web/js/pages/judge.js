@@ -3,6 +3,7 @@
 // which runs the same checks.py code that scored the original 15 recyclers.
 import { BAND_HEX, BAND_WORD, CHECK_NOUN, STATUS, bandTag, fmt, h, icon, loadData, pct, reveal, store } from "../core.js";
 import { session } from "../auth.js";
+import { alertStatus, lastAlertId } from "../alert-status.js";
 
 const PRESETS = [
   { key: "honest", label: "Honest plant", expect: "Low",
@@ -221,11 +222,13 @@ export function render(view, ctx) {
     busy = true; errBox.hidden = true;
     scoreBtn.disabled = true; scoreBtn.lastChild.textContent = "Running the six checks…";
     try {
+      const since = await lastAlertId();
       const res = await fetch("/api/recycler", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
       const out = await res.json().catch(() => ({ error: `The server answered ${res.status}` }));
       if (!res.ok) throw new Error(out.error || `The server answered ${res.status}`);
       await loadData();
       showResult(out.recycler, out.total);
+      if (out.recycler.score >= 30) result.querySelector(".jm-links")?.before(alertStatus(out.recycler.id, since));   // who was alerted (alert-status.js)
       drawMine();
     } catch (err) {
       errBox.replaceChildren(icon("alert", 15), h("span", String(err.message || err)));

@@ -1,0 +1,68 @@
+# n8n alerts workflow
+
+`epr-alerts.workflow.json` receives an alert from the app and sends two messages:
+
+```
+Webhook (POST /webhook/epr-alert) → Audit notice to HTML → Send email → Telegram → Respond to app
+```
+
+- **Email** goes to `regulator_email`, plus the judge's `notify_email` if they typed one. Subject and summary, then the full audit notice and a report link.
+- **Telegram** sends one message to `telegram_chat_id`: the recycler's band and score, each brand holding its certificates with tonnes, and the reasons.
+- If email or Telegram fails, the workflow carries on. It answers `{"email": "sent" | "failed: …", "telegram": …}`, and the app's **Alerts** page shows that.
+
+The app builds the payload in `features/alerts.py` (the contract is in `handoff/alerts-n8n.md`). Recipients come from the app's environment, so this JSON holds no addresses or secrets.
+
+## 1. Run n8n locally
+
+The app and n8n run on the same laptop, so the webhook never needs to be public. n8n only needs outbound internet, to reach Telegram and Gmail.
+
+```powershell
+# Docker Desktop must be running
+docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
+# or, without Docker (if n8n refuses your Node version, use Docker or Node 22):
+npx n8n
+```
+
+Open http://localhost:5678 and create the owner account (it stays local).
+
+## 2. Import the workflow
+
+Go to **Workflows → Import from File** and pick `n8n/epr-alerts.workflow.json`.
+
+## 3. Credentials
+
+**Telegram**
+1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token.
+2. In n8n, open the **Telegram** node, then Credential → Create new, and paste the token.
+3. Create a Telegram group (e.g. "EPR brand alerts") and add the bot. Send any message in the group.
+4. Open `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id` (group ids are negative, e.g. `-1001234567890`). If the result is empty, send another message in the group and reload.
+
+**Email (Gmail SMTP)**
+1. The Google account needs 2-Step Verification. Then go to https://myaccount.google.com/apppasswords and create an app password.
+2. In n8n, open the **Send email** node, then Credential → Create new (SMTP): host `smtp.gmail.com`, port `465`, SSL on, user = the Gmail address, password = the app password.
+3. Gmail sends as that account, whatever the From field says.
+
+## 4. Activate and connect the app
+
+Toggle the workflow **Active**. The production URL is `http://localhost:5678/webhook/epr-alert`. (`/webhook-test/…` only works while the editor is listening for a test event.)
+
+Start the app with the settings in the same PowerShell window:
+
+```powershell
+$env:N8N_WEBHOOK_URL = "http://localhost:5678/webhook/epr-alert"
+$env:ALERT_REGULATOR_EMAIL = "<inbox that plays the regulator>"
+$env:ALERT_TELEGRAM_CHAT_ID = "<group chat id from step 3>"
+python server.py
+```
+
+Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a few seconds the email and the Telegram message arrive, and the row turns green.
+
+## Troubleshooting
+
+| Alerts page shows | Cause |
+|---|---|
+| `N8N_WEBHOOK_URL not set` | The env var isn't set in the window that started `python server.py` |
+| `n8n unreachable` | n8n isn't running, or the port isn't 5678 |
+| `HTTP 404` | The workflow isn't **Active**, or the path isn't `epr-alert` |
+| Email `failed: Invalid login` | Wrong app password, or 2-Step Verification is off |
+| Telegram `failed: chat not found` | Wrong chat id, or nobody has messaged the bot / group yet |

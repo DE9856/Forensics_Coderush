@@ -67,4 +67,8 @@ EPR1|<serial>|<brand_id>|<material>|<grams>        e.g.  EPR1|7A41-90C2|B05|MLP|
 
 _Balaji's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
-- Not started.
+Updated 2026-12-11 (stages 1-2 of 5 done, pushed to `feature/qr-scan`).
+- Works: `POST /api/qr/scan` (EPR1 repeat serial: 409 `already scanned`; real shop packs recorded as `serialised: false`, only the same code from the same phone within 10 s refused), `GET /api/qr/scans` (`{seq, scans, rejected, stats}`), `GET /api/qr/check?code=` (preview, records nothing), ledger into the brand's `2026-03` row via `rebuild`, cleared on reset.
+- Works: printable sheet at `/api/qr/sheet` (A4, 18 fixed serials, 3 per brand; `?format=json`). `<grams>` = plastic packaging weight. Vendored `web/js/vendor/qrcode.js` + `jsQR.js` with licenses.
+- Next: stage 3 phone page `/scan.html` (photo fallback first, then camera); stage 4 live dashboard `#/qr` + LAN-URL QR; stage 5 end-to-end test against "Done when".
+- Blockers: none.

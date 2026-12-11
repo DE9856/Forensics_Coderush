@@ -4,7 +4,7 @@ Created 2026-12-11 · Updated 2026-12-11
 ## Steps
 - [x] 1. Judge mode, QR scanning, alerts, roles + private Telegram merged into `master` (PR #1–#4)
 - [x] 2. Evidence-ledger brief `handoff/ledger.md` + stubs and nav entry on `master`; old QR brief retired (git history)
-- [ ] 3. Balaji builds the ledger on `feature/ledger`; done when every box in `handoff/ledger.md` "Done when" is ticked and the PR is merged
+- [x] 3. Balaji built the ledger (PR #7 merged 2026-12-11): hash chain, double-sell guard, tamper/rewrite demos, Polygon Amoy anchor (testnet, optional, key only in .env); verified on master 2026-12-12
 - [ ] 4. Deepesh: put the ledger head hash in alert emails/Telegram (`ledger.head()`), after step 3
 - [x] 5. ~~iPhone Safari QR test~~ dropped 2026-12-11: team has no iPhone (Android tested)
 - [ ] 6. Full rehearsal with real n8n: sign up roles, Connect Telegram, Judge mode, QR, ledger tamper + double-sell, reset

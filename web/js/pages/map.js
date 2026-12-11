@@ -289,7 +289,8 @@ export function render(view, ctx) {
     build(true);
     drawSide();
     let lastW = stage.clientWidth;
-    new ResizeObserver(() => { if (Math.abs(stage.clientWidth - lastW) > 2) { lastW = stage.clientWidth; build(false); } }).observe(stage);
+    // leaving the page detaches the stage (width 0): skip that redraw, it would divide by zero
+    new ResizeObserver(() => { if (stage.isConnected && stage.clientWidth > 0 && Math.abs(stage.clientWidth - lastW) > 2) { lastW = stage.clientWidth; build(false); } }).observe(stage);
   })();
 
   function routeTip(r) {

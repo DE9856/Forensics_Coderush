@@ -47,21 +47,40 @@ export async function signOut() {
 
 export const ROLE_SHORT = { monitor: "Monitor", plant: "Plant", company: "Company" };
 
-/** Top-bar chip: "Sign in" when signed out, "Name · Role" + sign out when signed in. */
+/** Top-bar chip: "Sign in" when signed out; inbox (with unread count), "Name · Role" and sign out when signed in. */
 export function accountChip() {
   const el = h("div.au-chip");
+  const badge = h("span.au-badge", { hidden: true });
+  let timer;
   const draw = (u) => {
+    clearTimeout(timer);
     if (!u) {
       el.replaceChildren(h("a.btn.ghost.au-in", { href: "#/signin" }, icon("lock", 15), "Sign in"));
       return;
     }
     el.replaceChildren(
+      h("a.au-inbox", { href: "#/inbox", title: "Your alerts", "aria-label": "Your alerts" }, icon("alert", 16), badge),
       h("a.au-who", { href: "#/signin", title: `${u.email}${u.entity_name ? ` · ${u.entity_name}` : ""}` },
         h("span.au-av", u.name.trim()[0].toUpperCase()),
         h("span.au-txt", h("b", u.name), h("span", ROLE_SHORT[u.role]))),
       h("button.btn.ghost.au-out", { type: "button", onclick: () => signOut() }, "Sign out"));
+    poll();
   };
+  async function poll() {
+    clearTimeout(timer);
+    if (!session.user) return;
+    try { unread((await api("/api/inbox")).unread); } catch { /* server restarting: try again */ }
+    timer = setTimeout(poll, 4000);
+  }
   onAuth(draw);
   draw(session.user);
   return el;
+}
+
+/** Update the inbox badge everywhere (the inbox page calls this after marking messages read). */
+export function unread(n) {
+  for (const b of document.querySelectorAll(".au-badge")) {
+    b.hidden = !n;
+    b.textContent = n > 9 ? "9+" : String(n || "");
+  }
 }

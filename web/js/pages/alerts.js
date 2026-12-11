@@ -9,7 +9,7 @@ export function render(view, ctx) {
   const pick = h("select.al-select", { "aria-label": "Recycler to alert on" },
     flagged.map((r) => h("option", { value: r.id }, `${r.id} · ${r.name} (${fmt(r.score)})`)));
   const sendBtn = h("button.btn.primary", { onclick: sendTest }, icon("alert"), h("span", "Send test alert"));
-  ctx.setActions(pick, sendBtn);
+  ctx.setActions(h("a.btn.ghost", { href: "#/preflight" }, icon("check"), h("span", "Pre-flight check")), pick, sendBtn);
 
   const cfg = h("span.al-cfg");
   const tbody = h("tbody");

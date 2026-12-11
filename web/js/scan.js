@@ -187,6 +187,9 @@ function renderPack(c) {
   form.textContent = "";
   $("qrl-submit").disabled = false;
   card.className = "qrl-card-r";
+  const dupStop = p.registered && c.duplicate;   // a repeat serial: nothing to fill in, only the red card and Scan next
+  $("qrl-form").hidden = dupStop;
+  $("qrl-dup-next").hidden = !dupStop;
 
   if (p.registered) {
     const dup = c.duplicate;
@@ -308,7 +311,9 @@ function showOutcome(status, d, sent) {
   window.scrollTo(0, 0);
 }
 
-$("qrl-next").addEventListener("click", () => { current = null; startMsg(""); show("qrl-start"); });
+const scanNext = () => { current = null; startMsg(""); show("qrl-start"); window.scrollTo(0, 0); };
+$("qrl-next").addEventListener("click", scanNext);
+$("qrl-dup-next").addEventListener("click", scanNext);
 
 window.addEventListener("pagehide", stopCamera);
 document.addEventListener("visibilitychange", () => { if (document.hidden && stream) { stopCamera(); show("qrl-start"); } });

@@ -15,12 +15,18 @@ Endpoints
     POST /api/qr/scan             {code, brand_id?, kg?, aggregator?, lat?, lon?} -> records it, or 409 on a duplicate
     GET  /api/qr/scans            {scans, rejected, stats, seq}: newest first, for the dashboard to poll
     GET  /api/qr/sheet            printable A4 sheet of the DEMO_PACKS codes (?format=json for the list)
+    GET  /api/qr/lan              the laptop's LAN IPv4 addresses + port, best first, for the dashboard's phone-link QR
 
 The scan log is in memory only and is cleared by POST /api/reset, like every other live change.
 """
 import datetime as dt
 import html
+import ipaddress
 import itertools
+import os
+import re
+import socket
+import subprocess
 import time
 
 from hub import LOCK, STATE, copy_data, on, rebuild, route
@@ -280,6 +286,93 @@ def sheet(req):
 </script>
 </body></html>"""
     return 200, doc, "text/html; charset=utf-8"
+
+
+# ------------------------------------------------------------------ phone link: which address can a phone reach?
+_SKIP_NETS = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10", "0.0.0.0/8")]
+
+
+def _usable(ip):
+    try:
+        a = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return False
+    return not any(a in n for n in _SKIP_NETS) and not a.is_multicast
+
+
+def _windows_adapters():
+    """{ip: adapter name} from `ipconfig` (English output). Best effort: {} if it fails."""
+    if os.name != "nt":
+        return {}
+    try:
+        out = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=4,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    names, adapter = {}, None
+    for line in out.splitlines():
+        if line and not line[0].isspace() and line.rstrip().endswith(":"):
+            adapter = re.sub(r"^.*? adapter ", "", line.rstrip()[:-1])
+        elif adapter and "IPv4" in line:
+            m = re.search(r"(\d+\.\d+\.\d+\.\d+)", line)
+            if m:
+                names[m.group(1)] = adapter
+    return names
+
+
+def _default_route_ip():
+    """The address the OS would use for outside traffic (no packet is sent)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+        try:
+            sk.connect(("192.0.2.1", 9))     # TEST-NET-1: never routed anywhere real
+            return sk.getsockname()[0]
+        except OSError:
+            return None
+
+
+def _listening_on(ip, port):
+    """True when the server accepts connections on ip:port, i.e. it was started with --host 0.0.0.0 (or that ip)."""
+    try:
+        with socket.create_connection((ip, port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def lan_addresses(port):
+    names = _windows_adapters()
+    found = set(names)
+    try:
+        found |= {ai[4][0] for ai in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        pass
+    default = _default_route_ip()
+    if default:
+        found.add(default)
+    out = []
+    for ip in found:
+        if not _usable(ip):
+            continue
+        name = names.get(ip, "")
+        wifi = bool(re.match(r"wi-?fi\b", name, re.I))
+        wireless = wifi or "wireless" in name.lower() or "wlan" in name.lower()
+        out.append({"ip": ip, "adapter": name or None, "wifi": wifi, "default_route": ip == default,
+                    "reachable": _listening_on(ip, port), "url": f"http://{ip}:{port}/scan.html",
+                    "_rank": (not wifi, ip != default, not wireless, ipaddress.IPv4Address(ip).is_private is False, ip)})
+    out.sort(key=lambda x: x.pop("_rank"))
+    return out
+
+
+@route("GET", "/api/qr/lan")
+def lan(req):
+    host = req.headers.get("Host") or ""
+    m = re.search(r":(\d+)$", host)
+    port = int(m.group(1)) if m else 80
+    addrs = lan_addresses(port)
+    listening_all = any(a["reachable"] for a in addrs)
+    return {"port": port, "addresses": addrs, "listening_all": listening_all,
+            "note": None if listening_all or not addrs else
+            "Start with python server.py --host 0.0.0.0 so phones can connect"}
 
 
 @on("rebuilt")

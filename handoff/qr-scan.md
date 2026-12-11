@@ -67,9 +67,11 @@ EPR1|<serial>|<brand_id>|<material>|<grams>        e.g.  EPR1|7A41-90C2|B05|MLP|
 
 _Balaji's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
-Updated 2026-12-11 (stages 1-3 of 5 done, pushed to `feature/qr-scan`).
+Updated 2026-12-11 (stages 1-4 of 5 done, pushed to `feature/qr-scan`).
 - Works: `POST /api/qr/scan` (EPR1 repeat serial: 409 `already scanned`; real shop packs recorded as `serialised: false`, only the same code from the same phone within 10 s refused), `GET /api/qr/scans` (`{seq, scans, rejected, stats}`), `GET /api/qr/check?code=` (preview, records nothing), ledger into the brand's `2026-03` row via `rebuild`, cleared on reset.
 - Works: printable sheet at `/api/qr/sheet` (A4, 18 fixed serials, 3 per brand; `?format=json`). `<grams>` = plastic packaging weight. Vendored `web/js/vendor/qrcode.js` + `jsQR.js` with licenses.
-- Works: phone page `/scan.html`: Take photo (jsQR, several sizes + inverted retry), Live camera on HTTPS/localhost only (BarcodeDetector, else jsQR), Type code, result card with Duplicate state, brand picker + required kg for real packs, aggregator remembered, optional GPS. Tested headless at 390x844; not yet on a real phone.
-- Next: stage 4 live dashboard `#/qr` (poll 2 s, duplicates visible, LAN-URL QR); stage 5 end-to-end test against "Done when" (real Android + iPhone).
+- Works: phone page `/scan.html` (photo + jsQR retries, live camera on HTTPS only, type code, brand picker + required kg for shop packs, duplicate = red card + Scan next only). Verified by Balaji on Android over a phone hotspot (plain http).
+- Works: dashboard `#/qr`: polls `/api/qr/scans` every 2 s, stats strip, Latest scans + Duplicates blocked feeds, ledger/chart reload via `loadData()`, chain of custody from the latest scan (steps 2-4 labelled illustrative), phone-link QR from `GET /api/qr/lan` (warns when the server is on 127.0.0.1 only). Shared edit: `mock: true` removed from the qr nav entry in `app.js`.
+- Next: stage 5 end-to-end test against "Done when" (iPhone Safari still untested), then open the PR into `master`.
+- Known, not ours: leaving `#/map` logs SVG NaN console errors (pre-existing in `map.js`).
 - Blockers: none.

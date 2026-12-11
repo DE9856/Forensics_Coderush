@@ -169,7 +169,7 @@ export function render(view, ctx) {
     chain.replaceChildren(
       step(0, "Scanned at collection", `${s.time.slice(0, 10)} ${hm(s.time)}`,
         `${s.aggregator || "Aggregator not given"} · ${where} · ${s.serialised ? `serial ${s.serial}` : "unserialised shop pack"}`),
-      step(1, "Baled and weighed", s.time.slice(0, 10), `${kgText(s.kg)} kg of ${s.material_name ? `${s.material} (${s.material_name})` : "plastic"} into a bale`, true),
+      step(1, "Baled and weighed", s.time.slice(0, 10), `${kgText(s.kg)} kg of ${s.material_name || "plastic"} into a bale`, true),
       step(2, "Received by recycler", "next", "Weighbridge entry at a registered recycler matches the bale", true),
       step(3, "Backs a certificate", "FY 2025–26", `${s.brand_name} · ${kgText(s.kg)} kg counted once, never twice`, true));
   }

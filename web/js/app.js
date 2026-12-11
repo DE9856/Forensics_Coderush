@@ -18,7 +18,7 @@ const NAV = [
     { id: "brand", label: "Brand due diligence", icon: "store" },
   ] },
   { group: "Roadmap", mock: true, items: [
-    { id: "qr", label: "QR ground truth", icon: "qr", mock: true },
+    { id: "qr", label: "QR ground truth", icon: "qr" },
     { id: "satellite", label: "Satellite verification", icon: "satellite", mock: true },
   ] },
 ];

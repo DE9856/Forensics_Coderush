@@ -56,15 +56,18 @@ Re-importing over the existing workflow drops its credentials (the file has none
 
 Press **Publish** on the workflow (n8n 2.x; in 1.x it's the **Active** toggle). The production URL is `http://localhost:5678/webhook/epr-alert`. (`/webhook-test/…` only works while the editor is listening for a test event.) Tested with n8n 2.29.
 
-Start the app with the settings in the same PowerShell window:
+Put the settings in a file named `.env` in the project folder (next to `server.py`). It is git-ignored, so the token and addresses stay on your laptop:
 
-```powershell
-$env:N8N_WEBHOOK_URL = "http://localhost:5678/webhook/epr-alert"
-$env:ALERT_REGULATOR_EMAIL = "<inbox that plays the regulator>"
-$env:ALERT_TELEGRAM_CHAT_ID = "<group chat id from step 3>"
-$env:TELEGRAM_BOT_TOKEN = "<the same bot token>"   # for "Connect Telegram"; never commit it
-python server.py
+```ini
+# .env  (never commit; server.py reads it at start, a variable set in the terminal wins)
+N8N_WEBHOOK_URL=http://localhost:5678/webhook/epr-alert
+ALERT_REGULATOR_EMAIL=<inbox that plays the regulator>
+ALERT_TELEGRAM_CHAT_ID=<group chat id from step 3>
+TELEGRAM_BOT_TOKEN=<the same bot token>
+# EPR_PUBLIC_URL=http://<laptop LAN IP>:8600   (report links that work from a phone)
 ```
+
+Then just run `python server.py`. It prints `.env: N8N_WEBHOOK_URL, …` (names only) so you can see what it picked up.
 
 **Personal Telegram (accounts):** with `TELEGRAM_BOT_TOKEN` set, a signed-in user can press **Connect Telegram** on their account page (`#/signin`), open the bot (button or QR code) and press **Start**: the app reads that `/start <code>` with `getUpdates` and stores their chat id. The app only reads the bot's messages while a link is waiting, and the bot must have no webhook set (n8n only sends with it, so that's the default).
 
@@ -74,13 +77,13 @@ Then open http://127.0.0.1:8600/#/alerts and press **Send test alert**. Within a
 
 | Alerts page shows | Cause |
 |---|---|
-| `N8N_WEBHOOK_URL not set` | The env var isn't set in the window that started `python server.py` |
+| `N8N_WEBHOOK_URL not set` | Not in `.env` (or the file isn't next to `server.py`, or is named `.env.txt`), and not set in the terminal |
 | `n8n unreachable` | n8n isn't running, or the port isn't 5678 |
 | `HTTP 404` | The workflow isn't published (**Active** in n8n 1.x), or the path isn't `epr-alert` |
 | Email `failed: Invalid login` | Wrong app password, or 2-Step Verification is off |
 | apppasswords page says "not available for your account" | 2-Step Verification is off (a passkey isn't 2SV), or it only uses a security key: add phone/Authenticator as a step. Leave SMTP *Client Host Name* empty |
 | Telegram `failed: chat not found` | Wrong chat id, or nobody has messaged the bot / group yet |
 | getUpdates gives 404 | The token in the URL is wrong: no `<>`, `bot` directly before the token, full `digits:letters` token |
-| Connect Telegram says linking is off | `TELEGRAM_BOT_TOKEN` isn't set in the window that started `python server.py` |
+| Connect Telegram says linking is off | `TELEGRAM_BOT_TOKEN` isn't in `.env`; restart `python server.py` after editing it |
 | Pressed Start, page keeps waiting | The link expired (15 min) or was already used: press Connect Telegram again. `GET /api/telegram` shows the last error (e.g. a webhook is set on the bot: `deleteWebhook`) |
 | getUpdates has only a positive `id` | That's your private chat with the bot (`"type":"private"`). For the group: BotFather → Bot Settings → Group Privacy → off, re-add the bot, post in the group |

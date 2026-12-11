@@ -56,22 +56,31 @@ EPR1|<serial>|<brand_id>|<material>|<grams>        e.g.  EPR1|7A41-90C2|B05|MLP|
 
 ## Done when
 
-- [ ] A printed demo QR scanned from a phone appears on the laptop's `#/qr` within about 3 s, with the right brand.
-- [ ] Scanning the same printed code again is rejected as a duplicate, visibly on both screens.
-- [ ] A real shop pack can be recorded via the brand picker.
-- [ ] Works on Android Chrome **and** iPhone Safari (at least through the photo fallback).
-- [ ] Reset clears the live scans.
-- [ ] Tested on a phone hotspot with the laptop joined to it (the venue Wi-Fi fallback).
+- [x] A printed demo QR scanned from a phone appears on the laptop's `#/qr` within about 3 s, with the right brand.
+- [x] Scanning the same printed code again is rejected as a duplicate, visibly on both screens.
+- [x] A real shop pack can be recorded via the brand picker.
+- [ ] Works on Android Chrome **and** iPhone Safari (at least through the photo fallback). _Android: done. iPhone: still to test._
+- [x] Reset clears the live scans.
+- [x] Tested on a phone hotspot with the laptop joined to it (the venue Wi-Fi fallback). _Android, 2026-12-11._
 
 ## Status
 
 _Balaji's Claude: keep this section current (what works, what's next, any blocker). It replaces `MEMORY.md` updates on this branch._
 
-Updated 2026-12-11 (stages 1-4 of 5 done, pushed to `feature/qr-scan`).
-- Works: `POST /api/qr/scan` (EPR1 repeat serial: 409 `already scanned`; real shop packs recorded as `serialised: false`, only the same code from the same phone within 10 s refused), `GET /api/qr/scans` (`{seq, scans, rejected, stats}`), `GET /api/qr/check?code=` (preview, records nothing), ledger into the brand's `2026-03` row via `rebuild`, cleared on reset.
-- Works: printable sheet at `/api/qr/sheet` (A4, 18 fixed serials, 3 per brand; `?format=json`). `<grams>` = plastic packaging weight. Vendored `web/js/vendor/qrcode.js` + `jsQR.js` with licenses.
-- Works: phone page `/scan.html` (photo + jsQR retries, live camera on HTTPS only, type code, brand picker + required kg for shop packs, duplicate = red card + Scan next only). Verified by Balaji on Android over a phone hotspot (plain http).
-- Works: dashboard `#/qr`: polls `/api/qr/scans` every 2 s, stats strip, Latest scans + Duplicates blocked feeds, ledger/chart reload via `loadData()`, chain of custody from the latest scan (steps 2-4 labelled illustrative), phone-link QR from `GET /api/qr/lan` (warns when the server is on 127.0.0.1 only). Shared edit: `mock: true` removed from the qr nav entry in `app.js`.
-- Next: stage 5 end-to-end test against "Done when" (iPhone Safari still untested), then open the PR into `master`.
-- Known, not ours: leaving `#/map` logs SVG NaN console errors (pre-existing in `map.js`).
+Updated 2026-12-11 (all 5 stages done; master merged in; PR into `master` is next).
+- Works: `POST /api/qr/scan` (EPR1 repeat serial: 409 `already scanned`; real shop packs recorded as `serialised: false`, only the same code from the same phone within 10 s refused), `GET /api/qr/scans` (`{seq, scans, rejected, stats}`), `GET /api/qr/check?code=` (preview; with `&attempt=1`, as the phone sends it, a repeat serial is logged under Duplicates blocked), `GET /api/qr/sheet` (printable A4, 18 fixed serials), `GET /api/qr/lan` (phone link), ledger into the brand's `2026-03` row via `rebuild`, cleared on reset.
+- Works: phone page `/scan.html` (photo + jsQR retries, live camera on HTTPS only, type code, brand picker + required kg for shop packs, duplicate = red card + Scan next). Verified on Android over a phone hotspot (plain http).
+- Works: dashboard `#/qr` (2 s poll, stats, Latest scans, Duplicates blocked, ledger/chart via `loadData()`, chain of custody, phone-link QR; eyebrow and breadcrumb say "Live verification"). Shared edit: `mock: true` removed from the qr nav entry in `app.js` (nav entry itself still in the Roadmap group).
+- Tests (headless Chrome, on master merged in): API 30/30, sheet 44/44, phone 29/29, dashboard 34/34, phone+laptop end-to-end 14/14, no console errors.
+- Left: iPhone Safari by hand (checklist below), then the PR.
+- Known, not ours: leaving `#/map` logs SVG NaN console errors (also on master).
+
+Manual phone checklist (server: `python server.py --host 0.0.0.0`, laptop on the phone's hotspot; reset between runs):
+1. Android Chrome: scan the `#/qr` phone-link QR, photo a sheet code, Submit: laptop feed shows it within 3 s. _Passed._
+2. Android: photo the same code: red Duplicate on the phone, and a row under Duplicates blocked on the laptop.
+3. iPhone Safari: open the same URL (type it, or scan the link QR with the Camera app).
+4. iPhone: Take photo of QR, choose Take Photo, photo a different sheet code, Submit: Recorded, and on the laptop within 3 s.
+5. iPhone: photo that code again: red Duplicate card, and on the laptop under Duplicates blocked.
+6. Either phone: photo a real shop pack's QR, pick its brand, enter kg, Submit: Recorded + Unserialised note; laptop shows Unserialised.
+7. Laptop: Reset (`POST /api/reset`): both feeds empty; the sheet code scans fresh again.
 - Blockers: none.

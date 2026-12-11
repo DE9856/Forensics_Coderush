@@ -167,7 +167,7 @@ function stopCamera() {
 // ----------------------------------------------------------------- check and show the pack
 async function handleCode(code) {
   startMsg("Checking…");
-  const { status, data } = await api("GET", "/api/qr/check?code=" + encodeURIComponent(code));
+  const { status, data } = await api("GET", "/api/qr/check?attempt=1&code=" + encodeURIComponent(code));   // attempt=1: a repeat serial shows on the laptop too
   if (status !== 200) { show("qrl-start"); startMsg(plain(data.error), true); return; }
   startMsg("");
   current = data;

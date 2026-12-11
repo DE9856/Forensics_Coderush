@@ -24,10 +24,16 @@ export function render(view, ctx) {
   window.addEventListener("hashchange", onHash);
   stopPrevious = stop;
 
+  const crumbGroup = document.querySelector(".crumbs .grp");
+  if (crumbGroup) crumbGroup.textContent = "Live verification";
   ctx?.setActions?.(h("a.btn.sm", { href: "/api/qr/sheet", target: "_blank", rel: "noopener" }, "Printable QR sheet"));
 
+  // Our own eyebrow: the router would print the nav group ("Roadmap"), but this page is live now. The nav entry stays
+  // in the Roadmap group because app.js is shared, so only the eyebrow and the breadcrumb's group word change here.
+  const navNo = document.querySelector('a.nav-item[data-page="qr"] .nx')?.textContent || "";
   const head = h("section.page-head",
-    h("div", h("h1.h-page", "QR ground truth"),
+    h("div", h("div.tl.kicker", navNo ? h("span.ref", navNo) : null, `${navNo ? "  " : ""}Live verification · Field collection`),
+      h("h1.h-page", "QR ground truth"),
       h("p.lede", "Since July 2025, plastic packaging must carry a QR code. A waste picker or aggregator scans the pack on a phone, ",
         h("b", "and the brand's recovery ledger updates live"), ", so certificates can be checked against packaging physically seen coming back.")));
 
@@ -163,7 +169,7 @@ export function render(view, ctx) {
     chain.replaceChildren(
       step(0, "Scanned at collection", `${s.time.slice(0, 10)} ${hm(s.time)}`,
         `${s.aggregator || "Aggregator not given"} · ${where} · ${s.serialised ? `serial ${s.serial}` : "unserialised shop pack"}`),
-      step(1, "Baled and weighed", s.time.slice(0, 10), `${kgText(s.kg)} kg of ${(s.material_name || "plastic").toLowerCase()} into a bale`, true),
+      step(1, "Baled and weighed", s.time.slice(0, 10), `${kgText(s.kg)} kg of ${s.material_name ? `${s.material} (${s.material_name})` : "plastic"} into a bale`, true),
       step(2, "Received by recycler", "next", "Weighbridge entry at a registered recycler matches the bale", true),
       step(3, "Backs a certificate", "FY 2025–26", `${s.brand_name} · ${kgText(s.kg)} kg counted once, never twice`, true));
   }
@@ -242,8 +248,12 @@ async function drawPhoneLink(box, isAlive) {
   const pick = d.addresses.length > 1
     ? h("label.qrl-pick", h("span.tl", "Network"), h("select", { onchange: (e) => draw(d.addresses[+e.target.value]) },
         d.addresses.map((a, i) => h("option", { value: i }, `${a.ip}${a.adapter ? ` · ${a.adapter}` : ""}`))))
-    : h("div.qrl-pick", h("span.tl", "Network"), h("span.mono", `${d.addresses[0].ip}${d.addresses[0].adapter ? ` · ${d.addresses[0].adapter}` : ""}`));
-  box.replaceChildren(code, url, pick,
-    d.listening_all ? null : h("p.qrl-warn", h("b", "Phones can't connect yet. "), "Start with ", h("code", "python server.py --host 0.0.0.0"), " so phones can connect."));
+    : d.addresses[0].adapter   // one address: name its adapter, or show no line at all when the name is unknown
+      ? h("div.qrl-pick", h("span.tl", "Network"), h("span.mono", `${d.addresses[0].ip} · ${d.addresses[0].adapter}`))
+      : null;
+  // replaceChildren() prints a null child as the text "null", so drop the missing ones first
+  box.replaceChildren(...[code, url, pick,
+    d.listening_all ? null : h("p.qrl-warn", h("b", "Phones can't connect yet. "), "Start with ", h("code", "python server.py --host 0.0.0.0"), " so phones can connect.")]
+    .filter(Boolean));
   draw(d.addresses[0]);
 }

@@ -11,7 +11,8 @@ code can't prove uniqueness and is never put in the permanent dedupe set: two pa
 recorded. Only an accidental double submit (same code text from the same client within RESUBMIT_S) is refused.
 
 Endpoints
-    GET  /api/qr/check?code=...   parse a code and say whether it was already scanned (records nothing)
+    GET  /api/qr/check?code=...   parse a code and say whether it was already scanned (records nothing; with
+                                  &attempt=1, as the phone sends it, a repeat serial is logged under rejected)
     POST /api/qr/scan             {code, brand_id?, kg?, aggregator?, lat?, lon?} -> records it, or 409 on a duplicate
     GET  /api/qr/scans            {scans, rejected, stats, seq}: newest first, for the dashboard to poll
     GET  /api/qr/sheet            printable A4 sheet of the DEMO_PACKS codes (?format=json for the list)
@@ -135,6 +136,14 @@ def _recent_dup(client, code):
     return rec if rec is not None and _age_s(rec) < RESUBMIT_S else None
 
 
+def _reject(kind, pack, brand, brand_name, first, client):
+    """Log a refused scan for the dashboard's Duplicates blocked feed. Call with LOCK held."""
+    REJECTED.append({"time": _now(), "kind": kind, "serialised": pack["serialised"], "serial": pack["serial"],
+                     "code": pack["code"], "brand_id": brand, "brand_name": brand_name, "first": first, "client": client})
+    del REJECTED[:-KEEP_REJECTED]
+    _bump()
+
+
 def _bump():
     _state["seq"] = next(_seq)
 
@@ -143,10 +152,14 @@ def _bump():
 def check(req):
     pack = parse_code(req.query.get("code"))
     names = _brand_names()
-    with LOCK:
-        first = SEEN.get(pack["serial"]) if pack["serialised"] else _recent_dup(req.client, pack["code"])
     if pack["registered"] and pack["brand_id"] not in names:
         return 422, {"error": f"unknown brand {pack['brand_id']!r} in code", "pack": pack}
+    with LOCK:
+        first = SEEN.get(pack["serial"]) if pack["serialised"] else _recent_dup(req.client, pack["code"])
+        if first is not None and pack["serialised"] and req.query.get("attempt") == "1":
+            # the phone stops at its red Duplicate card and never POSTs, so log the refused re-scan here,
+            # or the laptop's "Duplicates blocked" feed would never see a phone duplicate
+            _reject("already scanned", pack, pack["brand_id"], names[pack["brand_id"]], first, req.client)
     return {"pack": pack, "brand_name": names.get(pack["brand_id"]), "duplicate": first is not None, "first": first,
             "serialised": pack["serialised"],
             "note": None if pack["serialised"] else "Unserialised pack: uniqueness can't be proven",
@@ -192,11 +205,7 @@ def scan(req):
             msg = (f"This phone sent the same pack {ago}. Wait {RESUBMIT_S} s to record "
                    "another pack of the same product." if first else "")
         if first is not None:
-            REJECTED.append({"time": _now(), "kind": err, "serialised": pack["serialised"], "serial": pack["serial"],
-                             "code": pack["code"], "brand_id": brand, "brand_name": names[brand],
-                             "first": first, "client": req.client})
-            del REJECTED[:-KEEP_REJECTED]
-            _bump()
+            _reject(err, pack, brand, names[brand], first, req.client)
             return 409, {"error": err, "message": msg, "serialised": pack["serialised"], "first": first}
 
         d = copy_data()
